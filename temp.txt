@@ -1,0 +1,8 @@
+- candidate dataset
+- vectorization (vector graph dictionary)
+- fuzzy c mean (k means clustering)
+- model comparision and matching : tfidf, graph, fuzzy -> hybrid
+
+---
+
+static data compilation ... for quick reference 
