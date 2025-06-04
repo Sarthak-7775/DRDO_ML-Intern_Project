@@ -48,7 +48,7 @@ def prioritize_tokens(row, top_n=10):
     return ' '.join(prioritized)
 
 def main():
-    input_file = 'candidate_dataset_modified.csv'
+    input_file = 'candidate_dataset_raw.csv'
     output_file = 'candidate_dataset_refined.csv'
     df = pd.read_csv(input_file)
 
