@@ -5,4 +5,10 @@
 
 ---
 
-static data compilation ... for quick reference 
+- add candidate data set 
+
+- search for better models than the above given - alternative 
+
+- output --- how to produce one 
+
+- static data compilation ... for quick reference 
