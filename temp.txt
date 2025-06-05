@@ -6,9 +6,16 @@
 ---
 
 - add candidate data set 
-
 - search for better models than the above given - alternative 
-
 - output --- how to produce one 
-
 - static data compilation ... for quick reference 
+
+---
+
+-> graph has ben fixed , works statically 
+
+- fuzzy remake 
+- tfidf remake 
+
+- varaible names in complete matching to me rectified according to csv files
+- complete matching ... integrate again ... works only till step 3 ... step2 slow 

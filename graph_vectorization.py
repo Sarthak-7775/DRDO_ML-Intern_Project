@@ -137,128 +137,50 @@ class GraphVectorizer:
     
 
 
-# Example Usage to check its functionality:
+if __name__ == "__main__":
+    # Example Usage to check its functionality:
+    # Initialize graph vectorizer
+    graph_vectorizer = GraphVectorizer(dimensions=64)
 
-# Initialize graph vectorizer
-graph_vectorizer = GraphVectorizer(dimensions=64)
+    # Build the skill graph
+    graph_vectorizer.build_skill_graph(members_df, candidates_df)
 
-# Build the skill graph
-graph_vectorizer.build_skill_graph(members_df, candidates_df)
+    # Train embeddings
+    graph_vectorizer.train_embeddings()
 
-# Train embeddings
-graph_vectorizer.train_embeddings()
+    # Calculate graph-based similarity
+    graph_similarity = graph_vectorizer.calculate_graph_similarity(members_df, candidates_df)
 
-# Calculate graph-based similarity
-graph_similarity = graph_vectorizer.calculate_graph_similarity(members_df, candidates_df)
+    print(f"Graph similarity shape: {graph_similarity.shape}")
+    print(f"Max similarity: {graph_similarity.max():.3f}")
 
-print(f"Graph similarity shape: {graph_similarity.shape}")
-print(f"Max similarity: {graph_similarity.max():.3f}")
+    # --- Find the member-candidate pair with the maximum similarity ---
+    max_idx = np.unravel_index(np.argmax(graph_similarity), graph_similarity.shape)
+    member_idx, candidate_idx = max_idx
+    print(f"Best member index: {member_idx}")
+    print(f"Best candidate index: {candidate_idx}")
+    if hasattr(members_df, 'iloc') and hasattr(candidates_df, 'iloc'):
+        print("Best member:")
+        print(members_df.iloc[member_idx])
+        print("Best candidate:")
+        print(candidates_df.iloc[candidate_idx])
 
+    # --- Output: DataFrame of all member-candidate similarities ---
+    import pandas as pd
+    member_names = members_df['Name'] if 'Name' in members_df.columns else members_df.index.astype(str)
+    candidate_names = candidates_df['Name'] if 'Name' in candidates_df.columns else candidates_df.index.astype(str)
+    sim_df = pd.DataFrame(graph_similarity, index=member_names, columns=candidate_names)
+    print("\nFull member-candidate similarity DataFrame:")
+    print(sim_df)
 
+    # --- Test code: Similarity for all members with the first candidate ---
+    first_candidate_similarities = graph_similarity[:, 0]
+    first_candidate_df = members_df.copy()
+    first_candidate_df['GraphSimilarityWithFirstCandidate'] = first_candidate_similarities
+    print("\nSimilarity of all members with the first candidate:")
+    print(first_candidate_df[['Name', 'GraphSimilarityWithFirstCandidate']])
 
-# from data import members_df, candidates_df
-# import networkx as nx
-# from gensim.models import Word2Vec
-# import numpy as np
-# import random
+    # --- Save the graph similarity matrix and DataFrame for fast reuse ---
+    from graph_similarity_store import save_graph_similarity
+    save_graph_similarity(graph_similarity, members_df, candidates_df)
 
-# class GraphVectorizer:
-#     def __init__(self, dimensions=64, walk_length=30, num_walks=200):
-#         self.dimensions = dimensions
-#         self.walk_length = walk_length
-#         self.num_walks = num_walks
-#         self.graph = nx.Graph()
-#         self.word2vec_model = None
-
-#     def build_skill_graph(self, members_df, candidates_df):
-#         all_skill_sets = []
-#         for skills in members_df['Refined_Description']:
-#             skill_set = [skill.strip() for skill in skills.split() if skill.strip()]
-#             all_skill_sets.append(skill_set)
-#         for skills in candidates_df['Refined_Profile_Tokens']:
-#             skill_set = [skill.strip() for skill in skills.split() if skill.strip()]
-#             all_skill_sets.append(skill_set)
-#         all_skills = set()
-#         for skill_set in all_skill_sets:
-#             all_skills.update(skill_set)
-#         for skill in all_skills:
-#             self.graph.add_node(skill)
-#         for skill_set in all_skill_sets:
-#             for i, skill1 in enumerate(skill_set):
-#                 for j, skill2 in enumerate(skill_set):
-#                     if i != j:
-#                         if self.graph.has_edge(skill1, skill2):
-#                             self.graph[skill1][skill2]['weight'] += 1
-#                         else:
-#                             self.graph.add_edge(skill1, skill2, weight=1)
-#         print(f"Graph created with {self.graph.number_of_nodes()} nodes and {self.graph.number_of_edges()} edges")
-
-#     def _random_walk(self, start_node):
-#         walk = [start_node]
-#         while len(walk) < self.walk_length:
-#             cur = walk[-1]
-#             neighbors = list(self.graph.neighbors(cur))
-#             if neighbors:
-#                 walk.append(random.choice(neighbors))
-#             else:
-#                 break
-#         return walk
-
-#     def generate_walks(self):
-#         walks = []
-#         nodes = list(self.graph.nodes())
-#         for _ in range(self.num_walks):
-#             random.shuffle(nodes)
-#             for node in nodes:
-#                 walks.append(self._random_walk(node))
-#         return walks
-
-#     def train_embeddings(self):
-#         if self.graph.number_of_nodes() == 0:
-#             raise ValueError("Graph is empty. Build graph first.")
-#         walks = self.generate_walks()
-#         self.word2vec_model = Word2Vec(
-#             sentences=walks,
-#             vector_size=self.dimensions,
-#             window=10,
-#             min_count=1,
-#             sg=1,  # skip-gram
-#             workers=1,
-#             epochs=1
-#         )
-#         print("Word2Vec embeddings trained successfully")
-
-#     def calculate_graph_similarity(self, members_df, candidates_df):
-#         if self.word2vec_model is None:
-#             raise ValueError("Model not trained. Train embeddings first.")
-#         similarity_matrix = np.zeros((len(members_df), len(candidates_df)))
-#         for i, member_row in members_df.iterrows():
-#             member_skills = [skill.strip() for skill in member_row['Refined_Description'].split() if skill.strip()]
-#             for j, candidate_row in candidates_df.iterrows():
-#                 candidate_skills = [skill.strip() for skill in candidate_row['Refined_Profile_Tokens'].split() if skill.strip()]
-#                 similarities = []
-#                 for member_skill in member_skills:
-#                     for candidate_skill in candidate_skills:
-#                         try:
-#                             member_vec = self.word2vec_model.wv[member_skill]
-#                             candidate_vec = self.word2vec_model.wv[candidate_skill]
-#                             sim = np.dot(member_vec, candidate_vec) / (
-#                                 np.linalg.norm(member_vec) * np.linalg.norm(candidate_vec)
-#                             )
-#                             similarities.append(sim)
-#                         except KeyError:
-#                             continue
-#                 if similarities:
-#                     similarity_matrix[i, j] = np.mean(similarities)
-#                 else:
-#                     similarity_matrix[i, j] = 0
-#         return similarity_matrix
-
-# # Example Usage to check its functionality:
-
-# graph_vectorizer = GraphVectorizer(dimensions=64)
-# graph_vectorizer.build_skill_graph(members_df, candidates_df)
-# graph_vectorizer.train_embeddings()
-# graph_similarity = graph_vectorizer.calculate_graph_similarity(members_df, candidates_df)
-# print(f"Graph similarity shape: {graph_similarity.shape}")
-# print(f"Max similarity: {graph_similarity.max():.3f}")
