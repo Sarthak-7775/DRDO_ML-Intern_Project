@@ -2,7 +2,14 @@
 
 ## Project Overview
 
-This project processes and analyzes candidate and member datasets using NLP (NLTK), clustering, and advanced hybrid matching algorithms. It includes data cleaning, expertise extraction, vectorization, clustering (fuzzy c-means, k-means), and model comparison using TF-IDF, fuzzy matching, and graph-based (Node2Vec) embeddings. The system is optimized for graph-based matching as the dominant contributor, using precomputed static similarity data for speed and reproducibility.
+This project processes and analyzes candidate and member datasets using advanced NLP, clustering, and hybrid matching algorithms. It includes:
+- Data cleaning, expertise extraction, and skill normalization
+- Vectorization (TF-IDF, Node2Vec graph embeddings)
+- Fuzzy string matching (with synonym/weight dictionary)
+- Fuzzy C-Means clustering for soft skill profile grouping
+- Hybrid scoring (graph, FCM, fuzzy, TF-IDF)
+- Efficient, reproducible pipeline with static graph similarity
+- Output as detailed console report and CSV
 
 ---
 
@@ -14,19 +21,23 @@ Intern_Project_DRDO/
 ├── member_dataset_refined.csv        # Processed/refined member data
 ├── candidate_dataset_raw.csv         # Raw candidate data
 ├── candidate_dataset_refined.csv     # Processed/refined candidate data
-├── dataproc.py                      # Main data processing script for members
-├── dataproc_candidates.py           # Candidate-specific data processing
-├── tf_idf.py                        # TF-IDF matcher implementation
-├── fuzzy_enhancement.py             # Fuzzy string matching implementation
-├── graph_vectorization.py           # Graph-based (Node2Vec) vectorization and similarity
+├── dataproc.py                      # Member data processing
+├── dataproc_candidates.py           # Candidate data processing
+├── tf_idf.py                        # TF-IDF matcher (now exposes IDF, feature names, etc.)
+├── fuzzy_enhancement.py             # FuzzyWuzzy matching (uses skill_dicts.py)
+├── skill_dicts.py                   # Central skill synonym and weight dictionary (auto-updatable)
+├── update_skill_weights.py          # Script to update skill weights using TF-IDF IDF values
+├── fuzzy_cmeans.py                  # Fuzzy C-Means clustering for skill vectors
+├── graph_vectorization.py           # Node2Vec graph vectorization
 ├── graph_similarity_store.py        # Loads/saves static graph similarity matrices
 ├── graph_similarity_store.ipynb     # Jupyter notebook for graph similarity computation/storage
 ├── graph_similarity.csv             # Precomputed graph similarity (CSV)
 ├── graph_similarity.npy             # Precomputed graph similarity (NumPy)
-├── hybrid_scoring.py                # Hybrid scoring system (TF-IDF, Fuzzy, Graph)
+├── hybrid_scoring.py                # (Legacy) hybrid scoring system
 ├── complete_matching_system.py      # Full pipeline: loads data, runs all models, outputs results
+├── matching_results.csv             # Output: all member-candidate scores
 ├── temp.txt                         # Project notes and TODOs
-├── nltk_data/                       # Local NLTK resources (see below)
+├── nltk_data/                       # Local NLTK resources
 └── ...
 ```
 
@@ -59,49 +70,56 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 - stopwords
 - wordnet
 
-They are downloaded to the local `nltk_data/` folder by the script if not already present.
-
 ---
 
 ## Scripts & Models
 
 - **dataproc.py**: Processes member CSV, extracts/prioritizes keywords, outputs refined CSV.
 - **dataproc_candidates.py**: Processes candidate CSV, extracts/prioritizes keywords, outputs refined CSV.
-- **tf_idf.py**: Implements TF-IDF based skill matching.
-- **fuzzy_enhancement.py**: Adds fuzzy string matching for skill variations.
-- **graph_vectorization.py**: Builds a skill co-occurrence graph and computes Node2Vec embeddings for semantic similarity.
-- **graph_similarity_store.py**: Loads and saves precomputed graph similarity matrices (never recomputes during normal runs).
-- **hybrid_scoring.py**: Combines TF-IDF, fuzzy, and graph scores with experience and availability bonuses.
-- **complete_matching_system.py**: Orchestrates the full matching pipeline, outputs detailed results, and allows configuration of model weights (with graph-based matching as the dominant contributor).
-- **graph_similarity_store.ipynb**: Jupyter notebook for graph similarity computation and storage (run only for updates, not during normal matching).
+- **tf_idf.py**: Implements TF-IDF based skill matching, exposes IDF/feature names for dynamic weighting.
+- **fuzzy_enhancement.py**: Fuzzy string matching for skill variations, uses central skill_dicts.py.
+- **skill_dicts.py**: Central dictionary for skill synonyms and weights (auto-updatable via update_skill_weights.py).
+- **update_skill_weights.py**: Updates skill weights in skill_dicts.py using TF-IDF IDF values for data-driven fuzzy matching.
+- **fuzzy_cmeans.py**: Fuzzy C-Means clustering for soft/hybrid skill profile grouping.
+- **graph_vectorization.py**: Builds skill co-occurrence graph, computes Node2Vec embeddings.
+- **graph_similarity_store.py**: Loads/saves precomputed graph similarity matrices (never recomputes during normal runs).
+- **complete_matching_system.py**: Orchestrates the full matching pipeline, integrates all models, outputs results and CSV.
+- **matching_results.csv**: Output: all member-candidate scores and details.
 - **temp.txt**: Project notes, research plan, and TODOs.
 
 ---
 
 ## Optimization & Model Contributions
 
-- The matching system is optimized for graph-based (Node2Vec) similarity, which is set as the dominant contributor (typically 70% weight) in the hybrid scoring.
-- TF-IDF and fuzzy matching are included for keyword and variation handling, but contribute less to the final score.
+- The matching system is optimized for graph-based (Node2Vec) similarity, which is set as the dominant contributor (60–70% weight) in the hybrid scoring.
+- Fuzzy C-Means clustering is integrated for soft/hybrid skill profile matching (20% weight).
+- FuzzyWuzzy (with synonym/weight dictionary) and TF-IDF are included for keyword/variation handling (combined ~20% weight).
 - All model weights are configurable in `complete_matching_system.py`.
 - The pipeline outputs detailed score breakdowns for each member-candidate pair, including individual model contributions.
 - All graph similarity is loaded from static files (`graph_similarity.csv`/`.npy`) for speed and reproducibility. No recomputation occurs during normal runs.
+- Skill weights for fuzzy matching are now data-driven and can be auto-updated from TF-IDF IDF values.
 
 ---
 
 ## Progress Log
 
-- **[x]** Candidate and member datasets loaded and cleaned.
-- **[x]** NLP pipeline for tokenization, stopword removal, and lemmatization implemented.
-- **[x]** Expertise area prioritization and top-N keyword extraction.
-- **[x]** CSV output with refined descriptions.
-- **[x]** TF-IDF, fuzzy, and graph-based similarity models implemented.
-- **[x]** Hybrid scoring system with configurable weights.
-- **[x]** Full matching pipeline with detailed reporting and CSV export.
-- **[x]** Static graph similarity loading integrated (no recomputation in main pipeline).
-- **[ ]** Fuzzy C-means / K-means clustering — *planned*
-- **[ ]** Search for alternative/better models — *planned*
-- **[ ]** Output generation and static data compilation — *planned*
-- **[ ]** Some issues remain with column names and error handling — *to be fixed*
+- **[x]** Candidate and member datasets loaded and cleaned
+- **[x]** NLP pipeline for tokenization, stopword removal, and lemmatization
+- **[x]** Expertise area prioritization and top-N keyword extraction
+- **[x]** CSV output with refined descriptions
+- **[x]** TF-IDF, fuzzy, and graph-based similarity models implemented
+- **[x]** Hybrid scoring system with configurable weights
+- **[x]** Full matching pipeline with detailed reporting and CSV export
+- **[x]** Static graph similarity loading integrated (no recomputation in main pipeline)
+- **[x]** Fuzzy C-means clustering integrated and used in hybrid scoring
+- **[x]** Skill dictionary and weights (skill_dicts.py) created and used for fuzzy matching
+- **[x]** Script to update skill weights from TF-IDF IDF values (update_skill_weights.py)
+- **[x]** Output generation and static data compilation (matching_results.csv)
+- **[x]** All column name and error handling issues fixed
+- **[x]** All demo/test code wrapped in `if __name__ == "__main__":` for import safety
+- **[x]** Overall stability and efficiency improved
+- **[ ]** More explainability and visualization features — *planned*
+- **[ ]** Further domain-specific enhancements — *planned*
 
 ---
 
@@ -117,32 +135,18 @@ They are downloaded to the local `nltk_data/` folder by the script if not alread
    ```sh
    python3 complete_matching_system.py
    ```
-4. Check the output in the console and in the exported CSV file.
+4. Check the output in the console and in `matching_results.csv`.
 
 ---
 
-## Graph-Based Matching Example
+## Future Plans / TODO
 
-- Finds the member-candidate pair with the highest graph similarity (using precomputed data).
-- Outputs a DataFrame of all member-candidate similarities.
-- Shows similarity of all members with the first candidate for quick inspection.
-
-See `graph_vectorization.py` and `graph_similarity_store.py` for the implementation and static data loading.
-
----
-
-## Notes
-
-- All NLTK data is stored locally in `nltk_data/` for portability.
-- For clustering and advanced ML, ensure `scikit-learn` and `numpy` are installed.
-- See `temp.txt` for the current research and implementation plan:
-  - Candidate dataset
-  - Vectorization (vector graph dictionary)
-  - Fuzzy C-means (K-means clustering)
-  - Model comparison and matching
-  - Search for alternative models
-  - Output and static data compilation
-- Some issues remain with column names and error handling; these will be addressed in future updates.
+- [ ] Explore and integrate alternative or improved matching models (e.g., transformer-based, domain-specific embeddings)
+- [ ] Add more explainability and visualization (e.g., why a match was made, skill overlap heatmaps)
+- [ ] Further refine skill extraction and normalization (e.g., using ontologies, more synonyms)
+- [ ] Add more robust error handling and logging
+- [ ] Make the pipeline more modular and user-configurable
+- [ ] Add a web or GUI front-end for interactive use
 
 ---
 

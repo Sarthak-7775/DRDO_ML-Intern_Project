@@ -7,7 +7,6 @@ from sklearn.metrics.pairwise import cosine_similarity
 class TFIDFMatcher:
     """
     TF-IDF based skill matching system
-    
     Purpose: Calculates similarity based on keyword frequency and importance
     """
     # n_gram -> vectorizer considers both unigram(single) words and bigram(word pairs)
@@ -44,8 +43,49 @@ class TFIDFMatcher:
         Purpose: Measures how similar skill sets are based on keyword overlap
         """
         return cosine_similarity(member_vectors, candidate_vectors)
+    
+    def get_idf_dict(self):
+        """
+        Return a dictionary mapping skill terms to their IDF values.
+        Useful for dynamic skill weighting in fuzzy/hybrid matching.
+        """
+        if not hasattr(self.vectorizer, 'idf_'):
+            raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        return dict(zip(self.vectorizer.get_feature_names_out(), self.vectorizer.idf_))
 
+    def get_feature_names(self):
+        """
+        Return the list of feature names (skills/terms) in the TF-IDF vocabulary.
+        """
+        if not hasattr(self.vectorizer, 'vocabulary_'):
+            raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        return list(self.vectorizer.get_feature_names_out())
 
+    def get_member_skill_matrix(self):
+        """
+        Return the TF-IDF matrix for all members (n_members x n_features).
+        Useful for clustering, visualization, or advanced matching.
+        """
+        if not hasattr(self.vectorizer, 'vocabulary_'):
+            raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        return self.vectorizer.transform(members_df['Refined_Description'])
+
+    def get_candidate_skill_matrix(self):
+        """
+        Return the TF-IDF matrix for all candidates (n_candidates x n_features).
+        Useful for clustering, visualization, or advanced matching.
+        """
+        if not hasattr(self.vectorizer, 'vocabulary_'):
+            raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        return self.vectorizer.transform(candidates_df['Refined_Profile_Tokens'])
+
+    def get_skill_vector(self, text):
+        """
+        Return the TF-IDF vector for a single skill string (as 1D array).
+        """
+        if not hasattr(self.vectorizer, 'vocabulary_'):
+            raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        return self.vectorizer.transform([text]).toarray()[0]
 
 if __name__ == "__main__":
     # Example usage to check its functionality:
@@ -78,4 +118,58 @@ if __name__ == "__main__":
 
     print(f"Member {best_member_idx+1} has the highest similarity ({max_sim:.2f}) with Candidate 1.")
 
-    # Check if any other things you can use like cosine similarity to improve it
+    # Print IDF values for all skills in the vocabulary
+    idf_dict = tfidf_matcher.get_idf_dict()
+    print("\nTF-IDF IDF values (skill: idf):")
+    for skill, idf in sorted(idf_dict.items(), key=lambda x: -x[1]):
+        print(f"{skill}: {idf:.3f}")
+
+    # Example: get IDF for a specific skill (case-insensitive lookup)
+    skill_query = "python"
+    idf_val = idf_dict.get(skill_query.lower())
+    if idf_val:
+        print(f"\nIDF for '{skill_query}': {idf_val:.3f}")
+    else:
+        print(f"\nSkill '{skill_query}' not found in TF-IDF vocabulary.")
+
+    # Show top 10 most important skills (highest IDF, i.e., rarest/most distinctive)
+    print("\nTop 10 most distinctive skills (by IDF):")
+    for skill, idf in sorted(idf_dict.items(), key=lambda x: -x[1])[:10]:
+        print(f"{skill}: {idf:.3f}")
+
+    # Show top 10 most common skills (lowest IDF)
+    print("\nTop 10 most common skills (by IDF):")
+    for skill, idf in sorted(idf_dict.items(), key=lambda x: x[1])[:10]:
+        print(f"{skill}: {idf:.3f}")
+
+    # Show a member's and a candidate's skill vector (first row)
+    print("\nFirst member's skill vector (sparse):")
+    print(member_vectors[0])
+    print("\nFirst candidate's skill vector (sparse):")
+    print(candidate_vectors[0])
+
+    # Show feature names for the first 10 features
+    print("\nFirst 10 skill features:")
+    print(tfidf_matcher.get_feature_names()[:10])
+
+    # Example: get the TF-IDF vector for a custom skill string
+    custom_skill_str = "python machine learning ai"
+    print(f"\nTF-IDF vector for custom skill string '{custom_skill_str}':")
+    print(tfidf_matcher.get_skill_vector(custom_skill_str))
+
+
+    # --- Summary Table ---
+    print("\n--- Summary Table: Member vs Candidate Similarity (first 5x5) ---")
+    import pandas as pd
+    member_names = getattr(members_df, 'Name', None)
+    candidate_names = getattr(candidates_df, 'Name', None)
+    sim_df = pd.DataFrame(tfidf_similarity[:5, :5])
+    if member_names is not None:
+        sim_df.index = member_names[:5]
+    else:
+        sim_df.index = [f"Member {i+1}" for i in range(5)]
+    if candidate_names is not None:
+        sim_df.columns = candidate_names[:5]
+    else:
+        sim_df.columns = [f"Candidate {j+1}" for j in range(5)]
+    print(sim_df)

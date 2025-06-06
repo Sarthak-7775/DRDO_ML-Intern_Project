@@ -5,6 +5,7 @@ from tf_idf import TFIDFMatcher
 from fuzzy_enhancement import FuzzyMatcher
 from graph_vectorization import GraphVectorizer
 from hybrid_scoring import HybridScorer
+from fuzzy_cmeans import all_candidates_vs_all_members
 
 import pandas as pd
 import numpy as np
@@ -86,70 +87,77 @@ class MemberCandidateMatchingSystem:
         print("="*60)
         
         # Step 1: TF-IDF Similarity
-        print("Step 1/5: Calculating TF-IDF similarity...")
+        print("Step 1/6: Calculating TF-IDF similarity...")
         member_vectors, candidate_vectors = self.tfidf_matcher.fit_transform(
             self.members_df['Refined_Description'],
             self.candidates_df['Refined_Profile_Tokens']
         )
         tfidf_similarity = self.tfidf_matcher.calculate_similarity(member_vectors, candidate_vectors)
         print(f"✓ TF-IDF completed. Max similarity: {tfidf_similarity.max():.3f}")
-        print(f"TF-IDF similarity matrix shape: {tfidf_similarity.shape}")
         
         # Step 2: Fuzzy Enhanced Similarity
-        print("\nStep 2/5: Applying fuzzy matching enhancements...")
+        print("\nStep 2/6: Applying fuzzy matching enhancements...")
         fuzzy_similarity = self.fuzzy_matcher.enhance_similarity_matrix(
             tfidf_similarity, self.members_df, self.candidates_df
         )
         print(f"✓ Fuzzy matching completed. Max similarity: {fuzzy_similarity.max():.3f}")
-        print(f"Fuzzy similarity matrix shape: {fuzzy_similarity.shape}")
         
-        # Step 3: Graph Vectorization
-        print("\nStep 3/5: Loading graph similarity matrix from static files...")
+        # Step 3: Fuzzy C-Means Clustering
+        print("\nStep 3/6: Fuzzy C-Means clustering on skill vectors...")
+        fcm_results = all_candidates_vs_all_members(n_clusters=4)
+        # Use the max fuzzy membership for each candidate-member pair as a soft similarity
+        n_members = len(self.members_df)
+        n_candidates = len(self.candidates_df)
+        fcm_similarity = np.zeros((n_members, n_candidates))
+        for cand in fcm_results:
+            # For each candidate, assign their fuzzy memberships to all members
+            # Here, we use the candidate's membership in each cluster and the member's cluster assignment
+            for m_idx in range(n_members):
+                member_cluster = np.argmax([cand['memberships'][k] for k in range(len(cand['memberships']))])
+                fcm_similarity[m_idx, cand['candidate_idx']] = cand['memberships'][member_cluster]
+        print(f"✓ Fuzzy C-Means completed. Max similarity: {fcm_similarity.max():.3f}")
+        
+        # Step 4: Graph Vectorization
+        print("\nStep 4/6: Loading graph similarity matrix from static files...")
         from graph_similarity_store import load_graph_similarity
         try:
             graph_similarity, sim_df = load_graph_similarity()
-            print("Loaded stored graph similarity matrix and DataFrame from .npy and .csv files.")
-            print("Graph similarity matrix (sample):\n", graph_similarity[:3, :3])
-            print("Graph similarity DataFrame (head):\n", sim_df.head())
-            # Check for shape mismatch
-            if graph_similarity.shape != (len(self.members_df), len(self.candidates_df)):
-                print(f"Warning: Shape mismatch!\n  Loaded graph_similarity shape: {graph_similarity.shape}\n  Members: {len(self.members_df)}, Candidates: {len(self.candidates_df)}")
-                print("If this is not expected, regenerate the graph similarity files with the current data.")
+            if graph_similarity.shape != (n_members, n_candidates):
+                print(f"Warning: Shape mismatch!\n  Loaded graph_similarity shape: {graph_similarity.shape}\n  Members: {n_members}, Candidates: {n_candidates}")
         except Exception as e:
-            print("Error: Stored graph similarity data not found or failed to load.\nPlease ensure 'graph_similarity.npy' and 'graph_similarity.csv' exist.\nGenerate them using the graph_similarity_store.ipynb or the appropriate script OUTSIDE this file.")
+            print("Error: Stored graph similarity data not found or failed to load.")
             raise RuntimeError("Graph similarity data not available. Aborting matching process.")
-        print(f"\u2713 Graph vectorization loaded. Max similarity: {graph_similarity.max():.3f}")
-        print(f"Graph similarity matrix shape: {graph_similarity.shape}")
+        print(f"✓ Graph vectorization loaded. Max similarity: {graph_similarity.max():.3f}")
         
-        # Show contribution weights
-        print("\nModel contribution weights (to final score):")
-        print(f"  TF-IDF: {self.hybrid_scorer.tfidf_weight*100:.1f}%")
-        print(f"  Fuzzy:  {self.hybrid_scorer.fuzzy_weight*100:.1f}%")
-        print(f"  Graph:  {self.hybrid_scorer.graph_weight*100:.1f}% (dominant)")
-        
-        # Step 4: Final Hybrid Scores
-        print("\nStep 4/5: Calculating final hybrid scores...")
-        final_scores = self.hybrid_scorer.calculate_final_scores(
-            tfidf_similarity, fuzzy_similarity, graph_similarity,
-            self.members_df, self.candidates_df
+        # Step 5: Final Hybrid Scores (weighted sum)
+        print("\nStep 5/6: Calculating final hybrid scores...")
+        # Graph: 60%, FCM: 20%, Fuzzy: 12%, TF-IDF: 8%
+        final_scores = (
+            0.60 * graph_similarity +
+            0.20 * fcm_similarity +
+            0.12 * (fuzzy_similarity - tfidf_similarity) +
+            0.08 * tfidf_similarity
         )
+        final_scores = np.clip(final_scores, 0, 1)
         print(f"✓ Hybrid scoring completed. Max score: {final_scores.max():.3f}")
         
-        # Step 5: Generate Results DataFrame
-        print("\nStep 5/5: Generating results...")
+        # Step 6: Generate Results DataFrame
+        print("\nStep 6/6: Generating results...")
         results = []
         for i, member_row in self.members_df.iterrows():
             for j, candidate_row in self.candidates_df.iterrows():
+                # Use correct column names from the CSVs
                 results.append({
-                    'Member_ID': member_row['MemberID'],
-                    'Member_Name': member_row['Name'],
-                    'Member_Experience': member_row['Years_of_Experience'],
-                    'Member_Available': member_row['Is_Available'],
-                    'Candidate_ID': candidate_row['CandidateID'],
-                    'Position': candidate_row['Position'],
-                    'Min_Experience': candidate_row['Min_Experience'],
+                    'Member_ID': member_row.get('EmpID', ''),
+                    'Member_Name': member_row.get('Name', ''),
+                    'Member_Experience': member_row.get('Years_of_Experience', ''),
+                    'Member_Available': member_row.get('Availability_Status', ''),
+                    'Candidate_ID': candidate_row.get('Candidate_ID', ''),
+                    'Position': candidate_row.get('Job_Level_Applied', ''),
+                    'Min_Experience': candidate_row.get('Years_Of_Work_Experience', ''),
                     'TF_IDF_Score': tfidf_similarity[i, j],
                     'Fuzzy_Score': fuzzy_similarity[i, j],
+                    'FCM_Score': fcm_similarity[i, j],
                     'Graph_Score': graph_similarity[i, j],
                     'Final_Score': final_scores[i, j],
                     'Suitability_Percentage': final_scores[i, j] * 100
@@ -158,8 +166,7 @@ class MemberCandidateMatchingSystem:
         self.results = pd.DataFrame(results)
         self.results = self.results.sort_values('Final_Score', ascending=False)
         
-        print("✓ Results generated and sorted by final score")
-        print("="*60)
+        print(f"✓ Results generated and sorted by final score\n{'='*60}")
         print(f"🎯 Matching process completed! Found {len(self.results)} member-candidate pairs.")
         
         return self.results
@@ -174,24 +181,12 @@ class MemberCandidateMatchingSystem:
             print("No results available. Run find_matches() first.")
             return
         
-        print(f"\n📊 TOP {top_n} MEMBER-CANDIDATE MATCHES")
+        print(f"\n📊 TOP {top_n} MEMBER-CANDIDATE MATCHES (Minimal View)")
         print("="*80)
         
         for idx, row in self.results.head(top_n).iterrows():
-            print(f"\n{idx+1}. 👤 {row['Member_Name']} → 💼 {row['Position']}")
-            print(f"   🎯 Suitability: {row['Suitability_Percentage']:.1f}%")
-            print(f"   📈 Score Breakdown:")
-            print(f"     • TF-IDF:     {row['TF_IDF_Score']:.3f} (keyword matching)")
-            print(f"     • Fuzzy:      {row['Fuzzy_Score']:.3f} (variation handling)")
-            print(f"     • Graph:      {row['Graph_Score']:.3f} (semantic relationships)")
-            print(f"     • Final:      {row['Final_Score']:.3f}")
-            
-            # Add experience and availability info
-            exp_status = "✓" if row['Member_Experience'] >= row['Min_Experience'] else "✗"
-            avail_status = "✓" if row['Member_Available'] else "✗"
-            print(f"   📋 Experience: {row['Member_Experience']}y (req: {row['Min_Experience']}y) {exp_status}")
-            print(f"   📅 Available: {row['Member_Available']} {avail_status}")
-            print("-" * 70)
+            print(f"{idx+1}. {row['Member_Name']} → {row['Position']} | Suitability: {row['Suitability_Percentage']:.1f}% | Graph: {row['Graph_Score']:.3f} | FCM: {row['FCM_Score']:.3f} | Fuzzy: {row['Fuzzy_Score']:.3f} | TF-IDF: {row['TF_IDF_Score']:.3f}")
+        print("-"*70)
     
     def get_best_matches_by_candidate(self):
         """
@@ -267,7 +262,7 @@ if __name__ == "__main__":
     best_matches = matching_system.get_best_matches_by_candidate()
 
     # Export results
-    matching_system.export_results('my_matching_results.csv')
+    matching_system.export_results('matching_results.csv')
 
     # Custom Configuration example
     # Configuration for exact keyword matching priority
