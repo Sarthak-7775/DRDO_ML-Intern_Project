@@ -68,6 +68,7 @@ class TFIDFMatcher:
         """
         if not hasattr(self.vectorizer, 'vocabulary_'):
             raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        # Use the same data as was fit for the member matrix
         return self.vectorizer.transform(members_df['Refined_Description'])
 
     def get_candidate_skill_matrix(self):
@@ -77,6 +78,7 @@ class TFIDFMatcher:
         """
         if not hasattr(self.vectorizer, 'vocabulary_'):
             raise ValueError("TFIDF vectorizer is not fitted yet. Call fit_transform first.")
+        # Use the same data as was fit for the candidate matrix
         return self.vectorizer.transform(candidates_df['Refined_Profile_Tokens'])
 
     def get_skill_vector(self, text):

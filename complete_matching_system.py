@@ -102,19 +102,21 @@ class MemberCandidateMatchingSystem:
         )
         print(f"✓ Fuzzy matching completed. Max similarity: {fuzzy_similarity.max():.3f}")
         
-        # Step 3: Fuzzy C-Means Clustering
-        print("\nStep 3/6: Fuzzy C-Means clustering on skill vectors...")
-        fcm_results = all_candidates_vs_all_members(n_clusters=4)
-        # Use the max fuzzy membership for each candidate-member pair as a soft similarity
+        # Step 3: Fuzzy C-Means Clustering (improved: use dot product of memberships)
+        print("\nStep 3/6: Fuzzy C-Means clustering on skill vectors (improved)...")
+        # Get member and candidate skill matrices
+        member_matrix = self.tfidf_matcher.get_member_skill_matrix().toarray()
+        candidate_matrix = self.tfidf_matcher.get_candidate_skill_matrix().toarray()
+        all_matrix = np.vstack([member_matrix, candidate_matrix])
+        from fuzzy_cmeans import all_candidates_vs_all_members
+        n_clusters = 4
+        fcm_results = all_candidates_vs_all_members(n_clusters=n_clusters)
         n_members = len(self.members_df)
         n_candidates = len(self.candidates_df)
+        # Build FCM similarity matrix from results
         fcm_similarity = np.zeros((n_members, n_candidates))
         for cand in fcm_results:
-            # For each candidate, assign their fuzzy memberships to all members
-            # Here, we use the candidate's membership in each cluster and the member's cluster assignment
-            for m_idx in range(n_members):
-                member_cluster = np.argmax([cand['memberships'][k] for k in range(len(cand['memberships']))])
-                fcm_similarity[m_idx, cand['candidate_idx']] = cand['memberships'][member_cluster]
+            fcm_similarity[:, cand['candidate_idx']] = cand['similarity_vector']
         print(f"✓ Fuzzy C-Means completed. Max similarity: {fcm_similarity.max():.3f}")
         
         # Step 4: Graph Vectorization
@@ -131,12 +133,18 @@ class MemberCandidateMatchingSystem:
         
         # Step 5: Final Hybrid Scores (weighted sum)
         print("\nStep 5/6: Calculating final hybrid scores...")
-        # Graph: 60%, FCM: 20%, Fuzzy: 12%, TF-IDF: 8%
+        # Normalize all similarity matrices to [0, 1] for fair combination
+        def norm(mat):
+            return (mat - mat.min()) / (mat.max() - mat.min()) if mat.max() > mat.min() else mat
+        tfidf_similarity_n = norm(tfidf_similarity)
+        fuzzy_similarity_n = norm(fuzzy_similarity)
+        graph_similarity_n = norm(graph_similarity)
+        # FCM already normalized above
         final_scores = (
-            0.60 * graph_similarity +
+            0.60 * graph_similarity_n +
             0.20 * fcm_similarity +
-            0.12 * (fuzzy_similarity - tfidf_similarity) +
-            0.08 * tfidf_similarity
+            0.12 * (fuzzy_similarity_n - tfidf_similarity_n) +
+            0.08 * tfidf_similarity_n
         )
         final_scores = np.clip(final_scores, 0, 1)
         print(f"✓ Hybrid scoring completed. Max score: {final_scores.max():.3f}")

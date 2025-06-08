@@ -103,14 +103,22 @@ def all_candidates_vs_all_members(n_clusters=3):
     data = np.vstack([member_array, candidate_array])
     centers, u, labels = fcm_cluster(data, n_clusters=n_clusters)
     n_members = len(members_df)
+    n_candidates = len(candidates_df)
+    # Compute FCM similarity as dot product of member and candidate memberships
+    member_memberships = u[:, :n_members].T  # (n_members, n_clusters)
+    candidate_memberships = u[:, n_members:].T  # (n_candidates, n_clusters)
+    fcm_similarity = np.dot(member_memberships, candidate_memberships.T)
+    # Normalize FCM similarity to [0, 1]
+    if fcm_similarity.max() > 0:
+        fcm_similarity = fcm_similarity / fcm_similarity.max()
+    # Return a dict for each candidate with their similarity vector to all members
     results = []
-    for i in range(len(candidates_df)):
-        memberships = u[:, n_members + i]
-        hard_label = np.argmax(memberships)
+    for cand_idx in range(n_candidates):
         results.append({
-            'candidate_idx': i,
-            'memberships': memberships,
-            'hard_label': hard_label,
+            'candidate_idx': cand_idx,
+            'similarity_vector': fcm_similarity[:, cand_idx],
+            'memberships': candidate_memberships[cand_idx],
+            'hard_label': np.argmax(candidate_memberships[cand_idx]),
             'cluster_centers': centers
         })
     return results

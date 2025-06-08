@@ -3,6 +3,8 @@ from tf_idf import TFIDFMatcher
 from fuzzywuzzy import fuzz, process
 import numpy as np
 from skill_dicts import synonym_dict, skill_weights
+import os
+import pickle
 
 class FuzzyMatcher:
     """
@@ -92,6 +94,23 @@ class FuzzyMatcher:
             scores.append((j, score))
         return scores
 
+def save_fuzzy_matrix_to_file(matrix, filename="fuzzy_similarity_matrix.pkl"):
+    with open(filename, "wb") as f:
+        pickle.dump(matrix, f)
+
+def load_fuzzy_matrix_from_file(filename="fuzzy_similarity_matrix.pkl"):
+    if not os.path.exists(filename):
+        raise FileNotFoundError(f"Fuzzy similarity file '{filename}' not found. Run the update script to generate it.")
+    with open(filename, "rb") as f:
+        return pickle.load(f)
+
+def compute_and_save_fuzzy_matrix(members_df, candidates_df, skill_weights=None, filename="fuzzy_similarity_matrix.pkl"):
+    matcher = FuzzyMatcher(threshold=75, synonym_dict=synonym_dict)
+    base = np.zeros((len(members_df), len(candidates_df)))
+    fuzzy_matrix = matcher.enhance_similarity_matrix(base, members_df, candidates_df, skill_weights=skill_weights)
+    save_fuzzy_matrix_to_file(fuzzy_matrix, filename)
+    print(f"Fuzzy similarity matrix computed and saved to {filename}")
+
 if __name__ == "__main__":
     print("\n--- FuzzyWuzzy Demo ---")
     skill1 = "Machine Learning"
@@ -145,5 +164,15 @@ if __name__ == "__main__":
     for idx, score in scores:
         print(f"Member vs Candidate {idx}: Fuzzy Score = {score:.2f}")
 
+    # Example usage: compute and save fuzzy matrix for the real datasets
+    import pandas as pd
+    members_df = pd.read_csv("member_dataset_refined.csv")
+    candidates_df = pd.read_csv("candidate_dataset_refined.csv")
+    compute_and_save_fuzzy_matrix(members_df, candidates_df, skill_weights=skill_weights)
+    # To load later:
+    # fuzzy_matrix = load_fuzzy_matrix_from_file()
 
 
+
+
+# make it work faster why is it taking so much time .. if needed try to save the results in a static file and make another function pragram file that lets me update it as need ...

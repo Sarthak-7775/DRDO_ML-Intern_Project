@@ -118,6 +118,12 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 - **[x]** All column name and error handling issues fixed
 - **[x]** All demo/test code wrapped in `if __name__ == "__main__":` for import safety
 - **[x]** Overall stability and efficiency improved
+- **[x]** FuzzyWuzzy and TF-IDF matching refined and integrated
+- **[x]** Complete-matching hybrid computation function integrated and made to work and produce output
+- **[x]** Output saved as matching_results.csv
+- **[x]** FuzzyCMeans added and used in hybrid scoring
+- **[x]** Skill dictionary and weights added to improve fuzzywuzzy performance
+- **[x]** Minor modifications for overall more stability and efficiency
 - **[ ]** More explainability and visualization features — *planned*
 - **[ ]** Further domain-specific enhancements — *planned*
 
