@@ -34,11 +34,15 @@ class FuzzyMatcher:
         Returns a float between 0 and 1 (weighted average fuzzy match for candidate skills).
         All skills are lowercased for robust matching.
         """
-        member_list = [skill.lower().strip() for skill in member_skills.split() if skill.strip()]
-        candidate_list = [skill.lower().strip() for skill in candidate_skills.split() if skill.strip()]
-        # Synonym expansion
+        # Ensure flat, unique list of strings for member and candidate skills
+        member_list = list(set([skill.lower().strip() for skill in member_skills.split() if skill and isinstance(skill, str)]))
+        candidate_list = list(set([skill.lower().strip() for skill in candidate_skills.split() if skill and isinstance(skill, str)]))
+        # Synonym expansion (still flat list)
         member_list = list(self.expand_skills(member_list))
         candidate_list = list(self.expand_skills(candidate_list))
+        # Ensure member_list and candidate_list are lists of unique strings only
+        member_list = [str(skill) for skill in set(member_list) if isinstance(skill, str) or skill is not None]
+        candidate_list = [str(skill) for skill in set(candidate_list) if isinstance(skill, str) or skill is not None]
         if not candidate_list or not member_list:
             return 0.0
         total_score = 0
@@ -47,6 +51,7 @@ class FuzzyMatcher:
             weight = 1.0
             if skill_weights and candidate_skill in skill_weights:
                 weight = skill_weights[candidate_skill]
+            # extractOne expects a list of strings
             best_match = process.extractOne(candidate_skill, member_list)
             if best_match and best_match[1] >= self.threshold:
                 total_score += (best_match[1] / 100) * weight
@@ -95,8 +100,10 @@ class FuzzyMatcher:
         return scores
 
 def save_fuzzy_matrix_to_file(matrix, filename="fuzzy_similarity_matrix.pkl"):
+    print(f"[DEBUG] About to save fuzzy matrix to {filename} (shape: {matrix.shape})")
     with open(filename, "wb") as f:
         pickle.dump(matrix, f)
+    print(f"[DEBUG] Finished saving fuzzy matrix to {filename}")
 
 def load_fuzzy_matrix_from_file(filename="fuzzy_similarity_matrix.pkl"):
     if not os.path.exists(filename):
@@ -108,8 +115,28 @@ def compute_and_save_fuzzy_matrix(members_df, candidates_df, skill_weights=None,
     matcher = FuzzyMatcher(threshold=75, synonym_dict=synonym_dict)
     base = np.zeros((len(members_df), len(candidates_df)))
     fuzzy_matrix = matcher.enhance_similarity_matrix(base, members_df, candidates_df, skill_weights=skill_weights)
+    print(f"[DEBUG] About to call save_fuzzy_matrix_to_file with shape {fuzzy_matrix.shape}")
     save_fuzzy_matrix_to_file(fuzzy_matrix, filename)
     print(f"Fuzzy similarity matrix computed and saved to {filename}")
+
+def get_or_compute_fuzzy_matrix(members_df, candidates_df, skill_weights=None, filename="fuzzy_similarity_matrix.pkl", force_recompute=False):
+    """
+    Loads the fuzzy similarity matrix from file if it exists (and force_recompute is False),
+    otherwise computes and saves it.
+    Returns the fuzzy similarity matrix.
+    """
+    if not force_recompute and os.path.exists(filename):
+        print(f"Loading cached fuzzy similarity matrix from {filename}...")
+        with open(filename, "rb") as f:
+            return pickle.load(f)
+    print("Computing fuzzy similarity matrix (this may take a while)...")
+    matcher = FuzzyMatcher(threshold=75, synonym_dict=synonym_dict)
+    base = np.zeros((len(members_df), len(candidates_df)))
+    fuzzy_matrix = matcher.enhance_similarity_matrix(base, members_df, candidates_df, skill_weights=skill_weights)
+    print(f"[DEBUG] About to call save_fuzzy_matrix_to_file with shape {fuzzy_matrix.shape}")
+    save_fuzzy_matrix_to_file(fuzzy_matrix, filename)
+    print(f"Fuzzy similarity matrix computed and saved to {filename}")
+    return fuzzy_matrix
 
 if __name__ == "__main__":
     print("\n--- FuzzyWuzzy Demo ---")
@@ -175,4 +202,4 @@ if __name__ == "__main__":
 
 
 
-# make it work faster why is it taking so much time .. if needed try to save the results in a static file and make another function pragram file that lets me update it as need ...
+

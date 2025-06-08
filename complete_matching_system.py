@@ -77,15 +77,58 @@ class MemberCandidateMatchingSystem:
         # Remove extra spaces
         return ' '.join(cleaned.split())
     
-    def find_matches(self):
+    def get_or_compute_fcm_matrix(self, member_matrix, candidate_matrix, n_clusters=4, filename="fcm_similarity_matrix.pkl", force_recompute=False):
+        import pickle, os
+        if not force_recompute and os.path.exists(filename):
+            print(f"Loading cached FCM similarity matrix from {filename}...")
+            with open(filename, "rb") as f:
+                return pickle.load(f)
+        print("Computing FCM similarity matrix (this may take a while)...")
+        from fuzzy_cmeans import all_candidates_vs_all_members
+        n_members = member_matrix.shape[0]
+        n_candidates = candidate_matrix.shape[0]
+        fcm_results = all_candidates_vs_all_members(n_clusters=n_clusters)
+        fcm_similarity = np.zeros((n_members, n_candidates))
+        for cand in fcm_results:
+            fcm_similarity[:, cand['candidate_idx']] = cand['similarity_vector']
+        with open(filename, "wb") as f:
+            pickle.dump(fcm_similarity, f)
+        print(f"FCM similarity matrix computed and saved to {filename}")
+        return fcm_similarity
+
+    def get_or_compute_graph_matrix(self, n_members, n_candidates, filename="graph_similarity_matrix.pkl", force_recompute=False):
+        import pickle, os
+        if not force_recompute and os.path.exists(filename):
+            print(f"Loading cached graph similarity matrix from {filename}...")
+            with open(filename, "rb") as f:
+                return pickle.load(f)
+        print("Computing/loading graph similarity matrix...")
+        from graph_similarity_store import load_graph_similarity
+        graph_similarity, _ = load_graph_similarity()
+        if graph_similarity.shape != (n_members, n_candidates):
+            raise RuntimeError(f"Graph similarity shape mismatch: {graph_similarity.shape} vs ({n_members},{n_candidates})")
+        with open(filename, "wb") as f:
+            pickle.dump(graph_similarity, f)
+        print(f"Graph similarity matrix saved to {filename}")
+        return graph_similarity
+
+    def find_matches(self, force_recompute=False):
         """
         Execute the complete matching process
         
         Purpose: Runs all matching algorithms and produces results
         """
+        import os, pickle
+        results_cache_file = "matching_results.pkl"
+        if not force_recompute and os.path.exists(results_cache_file):
+            print(f"Loading cached matching results from {results_cache_file}...")
+            with open(results_cache_file, "rb") as f:
+                self.results = pickle.load(f)
+            print(f"✓ Loaded {len(self.results)} member-candidate pairs from cache.")
+            return self.results
+
         print("Starting member-candidate matching process...")
         print("="*60)
-        
         # Step 1: TF-IDF Similarity
         print("Step 1/6: Calculating TF-IDF similarity...")
         member_vectors, candidate_vectors = self.tfidf_matcher.fit_transform(
@@ -94,67 +137,59 @@ class MemberCandidateMatchingSystem:
         )
         tfidf_similarity = self.tfidf_matcher.calculate_similarity(member_vectors, candidate_vectors)
         print(f"✓ TF-IDF completed. Max similarity: {tfidf_similarity.max():.3f}")
-        
-        # Step 2: Fuzzy Enhanced Similarity
+        def print_stats(name, mat):
+            print(f"{name}: min={mat.min():.3f}, max={mat.max():.3f}, mean={mat.mean():.3f}, shape={mat.shape}")
+        print_stats('TF-IDF', tfidf_similarity)
+        # Show a few sample preprocessed skills for sanity check
+        print("Sample member Refined_Description:", self.members_df['Refined_Description'].head(3).tolist())
+        print("Sample candidate Refined_Profile_Tokens:", self.candidates_df['Refined_Profile_Tokens'].head(3).tolist())
+
+        # Step 2: Fuzzy Enhanced Similarity (load from static file if available)
         print("\nStep 2/6: Applying fuzzy matching enhancements...")
-        fuzzy_similarity = self.fuzzy_matcher.enhance_similarity_matrix(
-            tfidf_similarity, self.members_df, self.candidates_df
-        )
-        print(f"✓ Fuzzy matching completed. Max similarity: {fuzzy_similarity.max():.3f}")
-        
+        from fuzzy_enhancement import get_or_compute_fuzzy_matrix
+        fuzzy_similarity = get_or_compute_fuzzy_matrix(self.members_df, self.candidates_df, force_recompute=force_recompute)
+        print(f"✓ Fuzzy similarity ready. Max similarity: {fuzzy_similarity.max():.3f}")
+        print_stats('Fuzzy', fuzzy_similarity)
+
         # Step 3: Fuzzy C-Means Clustering (improved: use dot product of memberships)
         print("\nStep 3/6: Fuzzy C-Means clustering on skill vectors (improved)...")
-        # Get member and candidate skill matrices
         member_matrix = self.tfidf_matcher.get_member_skill_matrix().toarray()
         candidate_matrix = self.tfidf_matcher.get_candidate_skill_matrix().toarray()
-        all_matrix = np.vstack([member_matrix, candidate_matrix])
-        from fuzzy_cmeans import all_candidates_vs_all_members
-        n_clusters = 4
-        fcm_results = all_candidates_vs_all_members(n_clusters=n_clusters)
-        n_members = len(self.members_df)
-        n_candidates = len(self.candidates_df)
-        # Build FCM similarity matrix from results
-        fcm_similarity = np.zeros((n_members, n_candidates))
-        for cand in fcm_results:
-            fcm_similarity[:, cand['candidate_idx']] = cand['similarity_vector']
-        print(f"✓ Fuzzy C-Means completed. Max similarity: {fcm_similarity.max():.3f}")
-        
+        fcm_similarity = self.get_or_compute_fcm_matrix(member_matrix, candidate_matrix, force_recompute=force_recompute)
+        print(f"✓ FCM completed. Max similarity: {fcm_similarity.max():.3f}")
+        print_stats('FCM', fcm_similarity)
+
         # Step 4: Graph Vectorization
         print("\nStep 4/6: Loading graph similarity matrix from static files...")
-        from graph_similarity_store import load_graph_similarity
-        try:
-            graph_similarity, sim_df = load_graph_similarity()
-            if graph_similarity.shape != (n_members, n_candidates):
-                print(f"Warning: Shape mismatch!\n  Loaded graph_similarity shape: {graph_similarity.shape}\n  Members: {n_members}, Candidates: {n_candidates}")
-        except Exception as e:
-            print("Error: Stored graph similarity data not found or failed to load.")
-            raise RuntimeError("Graph similarity data not available. Aborting matching process.")
+        n_members = len(self.members_df)
+        n_candidates = len(self.candidates_df)
+        graph_similarity = self.get_or_compute_graph_matrix(n_members, n_candidates, force_recompute=force_recompute)
         print(f"✓ Graph vectorization loaded. Max similarity: {graph_similarity.max():.3f}")
-        
+        print_stats('Graph', graph_similarity)
+
         # Step 5: Final Hybrid Scores (weighted sum)
         print("\nStep 5/6: Calculating final hybrid scores...")
-        # Normalize all similarity matrices to [0, 1] for fair combination
         def norm(mat):
             return (mat - mat.min()) / (mat.max() - mat.min()) if mat.max() > mat.min() else mat
         tfidf_similarity_n = norm(tfidf_similarity)
         fuzzy_similarity_n = norm(fuzzy_similarity)
         graph_similarity_n = norm(graph_similarity)
-        # FCM already normalized above
+        fcm_similarity_n = norm(fcm_similarity)
+        # You can tune these weights as needed
         final_scores = (
-            0.60 * graph_similarity_n +
-            0.20 * fcm_similarity +
-            0.12 * (fuzzy_similarity_n - tfidf_similarity_n) +
-            0.08 * tfidf_similarity_n
+            0.55 * graph_similarity_n +
+            0.20 * fcm_similarity_n +
+            0.15 * (fuzzy_similarity_n - tfidf_similarity_n) +
+            0.10 * tfidf_similarity_n
         )
         final_scores = np.clip(final_scores, 0, 1)
         print(f"✓ Hybrid scoring completed. Max score: {final_scores.max():.3f}")
-        
+
         # Step 6: Generate Results DataFrame
         print("\nStep 6/6: Generating results...")
         results = []
         for i, member_row in self.members_df.iterrows():
             for j, candidate_row in self.candidates_df.iterrows():
-                # Use correct column names from the CSVs
                 results.append({
                     'Member_ID': member_row.get('EmpID', ''),
                     'Member_Name': member_row.get('Name', ''),
@@ -170,13 +205,12 @@ class MemberCandidateMatchingSystem:
                     'Final_Score': final_scores[i, j],
                     'Suitability_Percentage': final_scores[i, j] * 100
                 })
-        
         self.results = pd.DataFrame(results)
         self.results = self.results.sort_values('Final_Score', ascending=False)
-        
-        print(f"✓ Results generated and sorted by final score\n{'='*60}")
+        with open(results_cache_file, "wb") as f:
+            pickle.dump(self.results, f)
+        print(f"✓ Results generated, sorted, and cached to {results_cache_file}\n{'='*60}")
         print(f"🎯 Matching process completed! Found {len(self.results)} member-candidate pairs.")
-        
         return self.results
     
     def print_detailed_results(self, top_n=10):
