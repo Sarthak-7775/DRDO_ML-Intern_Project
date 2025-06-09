@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 import warnings
+from tqdm import tqdm
+
 warnings.filterwarnings('ignore')
 
 class FuzzyCandidateMemberMatcher:
@@ -132,8 +134,6 @@ Qualification Compatibility (10%): Matches educational qualifications with prefe
         """Process all candidates using fuzzy c-means matching"""
         print("🔄 Starting fuzzy c-means matching for all candidates...")
         start_time = datetime.now()
-        
-        # Initialize statistics
         self.stats = {
             'total_candidates_processed': 0,
             'avg_similarity_score': 0,
@@ -141,45 +141,33 @@ Qualification Compatibility (10%): Matches educational qualifications with prefe
             'processing_time': 0,
             'availability_stats': {'Available': 0, 'Not Available': 0}
         }
-        
-        # Process candidates in batches
-        total_batches = (len(self.candidates_df) + batch_size - 1) // batch_size
-        
-        for batch_num in range(total_batches):
-            start_idx = batch_num * batch_size
-            end_idx = min(start_idx + batch_size, len(self.candidates_df))
-            batch_candidates = self.candidates_df.iloc[start_idx:end_idx]
-            
-            print(f"📋 Processing Batch {batch_num + 1}/{total_batches} "
-                  f"(Candidates {start_idx + 1}-{end_idx})")
-            
-            for _, candidate in batch_candidates.iterrows():
-                # Find matches for this candidate
-                candidate_result = self.find_matches_for_candidate(candidate)
-                self.results.append(candidate_result)
-                
-                # Update statistics
-                self.stats['total_candidates_processed'] += 1
-                dept = candidate['Department_Applied']
-                
-                if dept not in self.stats['department_distribution']:
-                    self.stats['department_distribution'][dept] = 0
-                self.stats['department_distribution'][dept] += 1
-                
-                # Count availability of top matches
-                for member in candidate_result['Top_10_Members']:
-                    if member['Availability_Status'] == 'Available':
-                        self.stats['availability_stats']['Available'] += 1
-                    else:
-                        self.stats['availability_stats']['Not Available'] += 1
-        
-        # Calculate final statistics
+        total_candidates = len(self.candidates_df)
+        print(f"Processing {total_candidates} candidates in batches of {batch_size}...")
+        with tqdm(total=total_candidates, desc="FuzzyCMeans", ncols=80) as pbar:
+            total_batches = (total_candidates + batch_size - 1) // batch_size
+            for batch_num in range(total_batches):
+                start_idx = batch_num * batch_size
+                end_idx = min(start_idx + batch_size, total_candidates)
+                batch_candidates = self.candidates_df.iloc[start_idx:end_idx]
+                print(f"📋 Processing Batch {batch_num + 1}/{total_batches} (Candidates {start_idx + 1}-{end_idx})")
+                for _, candidate in batch_candidates.iterrows():
+                    candidate_result = self.find_matches_for_candidate(candidate)
+                    self.results.append(candidate_result)
+                    self.stats['total_candidates_processed'] += 1
+                    dept = candidate['Department_Applied']
+                    if dept not in self.stats['department_distribution']:
+                        self.stats['department_distribution'][dept] = 0
+                    self.stats['department_distribution'][dept] += 1
+                    for member in candidate_result['Top_10_Members']:
+                        if member['Availability_Status'] == 'Available':
+                            self.stats['availability_stats']['Available'] += 1
+                        else:
+                            self.stats['availability_stats']['Not Available'] += 1
+                    pbar.update(1)
         end_time = datetime.now()
         self.stats['processing_time'] = (end_time - start_time).total_seconds()
-        
         all_scores = [result['Best_Match_Score'] for result in self.results]
         self.stats['avg_similarity_score'] = round(np.mean(all_scores), 4)
-        
         print("✅ Fuzzy c-means matching completed!")
         return self.results, self.stats
     
@@ -194,7 +182,7 @@ Qualification Compatibility (10%): Matches educational qualifications with prefe
                 'Department_Applied': result['Department_Applied'],
                 'Current_Profession': result['Current_Profession'],
                 'Candidate_Skills': result['Skills'],
-                'Candidate_Experience': result['Years_of_Experience'],
+                'Candidate_Experience': result['Years_of_Experience'],  # <-- fix key here
                 'Candidate_City': result['City'],
                 'Best_Match_Score': result['Best_Match_Score']
             }
@@ -242,7 +230,7 @@ Qualification Compatibility (10%): Matches educational qualifications with prefe
                 'Department_Applied': result['Department_Applied'],
                 'Current_Profession': result['Current_Profession'],
                 'Candidate_Skills': result['Skills'],
-                'Candidate_Experience': result['Years_of_Experience'],
+                'Candidate_Experience': result['Years_Of_Work_Experience'],
                 'Candidate_City': result['City'],
                 'Best_Match_Score': result['Best_Match_Score']
             }

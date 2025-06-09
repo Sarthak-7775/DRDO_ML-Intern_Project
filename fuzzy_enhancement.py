@@ -5,6 +5,7 @@ import numpy as np
 from skill_dicts import synonym_dict, skill_weights
 import os
 import pickle
+from tqdm import tqdm
 
 class FuzzyMatcher:
     """
@@ -62,17 +63,23 @@ class FuzzyMatcher:
         """
         Enhance TF-IDF similarity with fuzzy matching bonuses (with skill weights and synonyms).
         Returns a new matrix with fuzzy bonuses added (capped at 1.0).
+        Shows a progress bar for computation.
         """
         enhanced_matrix = base_similarity.copy()
-        for i, member_row in members_df.iterrows():
-            for j, candidate_row in candidates_df.iterrows():
-                fuzzy_score = self.calculate_fuzzy_score(
-                    str(member_row.get('Refined_Description', '')),
-                    str(candidate_row.get('Refined_Profile_Tokens', '')),
-                    skill_weights=skill_weights
-                )
-                fuzzy_bonus = fuzzy_score * 0.125
-                enhanced_matrix[i, j] = min(base_similarity[i, j] + fuzzy_bonus, 1.0)
+        total = len(members_df) * len(candidates_df)
+        print(f"Enhancing similarity matrix with fuzzy scores ({len(members_df)} members x {len(candidates_df)} candidates)...")
+        with tqdm(total=total, desc="Fuzzy Enhancement", ncols=80) as pbar:
+            for i, member_row in members_df.iterrows():
+                for j, candidate_row in candidates_df.iterrows():
+                    fuzzy_score = self.calculate_fuzzy_score(
+                        str(member_row.get('Refined_Description', '')),
+                        str(candidate_row.get('Refined_Profile_Tokens', '')),
+                        skill_weights=skill_weights
+                    )
+                    fuzzy_bonus = fuzzy_score * 0.125
+                    enhanced_matrix[i, j] = min(base_similarity[i, j] + fuzzy_bonus, 1.0)
+                    pbar.update(1)
+        print("Fuzzy enhancement complete.")
         return enhanced_matrix
 
     def candidate_vs_all_members(self, candidate_skills, members_df, skill_col='Refined_Description', skill_weights=None):

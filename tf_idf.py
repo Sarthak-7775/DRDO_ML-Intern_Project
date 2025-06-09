@@ -3,6 +3,7 @@ import numpy as np
 from data import members_df, candidates_df
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from tqdm import tqdm
 
 class TFIDFMatcher:
     """
@@ -36,13 +37,28 @@ class TFIDFMatcher:
     # measures cosine angle btw two vectors to determine similarity in a multidimensional space
     # regardless of their magnitude 
     # 1 -> identical, 0 -> no similarity, -1 -> based on tfidf values
-    def calculate_similarity(self, member_vectors, candidate_vectors):
+    def calculate_similarity(self, member_vectors, candidate_vectors, show_progress=False):
         """
         Calculate cosine similarity between member and candidate vectors
         
         Purpose: Measures how similar skill sets are based on keyword overlap
+        If show_progress is True, show a tqdm progress bar.
         """
-        return cosine_similarity(member_vectors, candidate_vectors)
+        if not show_progress:
+            return cosine_similarity(member_vectors, candidate_vectors)
+        n_members = member_vectors.shape[0]
+        n_candidates = candidate_vectors.shape[0]
+        similarity_matrix = np.zeros((n_members, n_candidates))
+        print(f"Calculating TF-IDF similarity ({n_members} members x {n_candidates} candidates)...")
+        with tqdm(total=n_members * n_candidates, desc="TF-IDF Similarity", ncols=80) as pbar:
+            for i in range(n_members):
+                for j in range(n_candidates):
+                    similarity_matrix[i, j] = cosine_similarity(
+                        member_vectors[i], candidate_vectors[j]
+                    )[0, 0]
+                    pbar.update(1)
+        print("TF-IDF similarity computation complete.")
+        return similarity_matrix
     
     def get_idf_dict(self):
         """

@@ -3,6 +3,8 @@ import pandas as pd
 from datetime import datetime
 import os
 import warnings
+from tqdm import tqdm
+
 warnings.filterwarnings('ignore')
 
 # Import all required algorithm components
@@ -66,29 +68,32 @@ def generate_similarity_matrices():
     
     # Use graph structure to compute similarity rather than embeddings
     graph_similarity = np.zeros((len(members_df), len(candidates_df)))
-    
-    for i, member_row in members_df.iterrows():
-        member_skills = set([s.strip().lower() for s in member_row['Refined_Description'].split() if s.strip()])
-        
-        # Get connected skills from graph to enhance member skills
-        member_connected_skills = set(member_skills)
-        for skill in member_skills:
-            if skill in graph_vectorizer.graph:
-                for neighbor in graph_vectorizer.graph.neighbors(skill):
-                    member_connected_skills.add(neighbor.lower())
-        
-        for j, candidate_row in candidates_df.iterrows():
-            candidate_skills = set([s.strip().lower() for s in candidate_row['Refined_Profile_Tokens'].split() if s.strip()])
+    total = len(members_df) * len(candidates_df)
+    print(f"Computing graph-based similarity ({len(members_df)} members x {len(candidates_df)} candidates)...")
+    with tqdm(total=total, desc="GraphSim", ncols=80) as pbar:
+        for i, member_row in members_df.iterrows():
+            member_skills = set([s.strip().lower() for s in member_row['Refined_Description'].split() if s.strip()])
             
-            # Get connected skills from graph to enhance candidate skills
-            candidate_connected_skills = set(candidate_skills)
-            for skill in candidate_skills:
+            # Get connected skills from graph to enhance member skills
+            member_connected_skills = set(member_skills)
+            for skill in member_skills:
                 if skill in graph_vectorizer.graph:
                     for neighbor in graph_vectorizer.graph.neighbors(skill):
-                        candidate_connected_skills.add(neighbor.lower())
+                        member_connected_skills.add(neighbor.lower())
             
-            # Calculate Jaccard similarity between enhanced skill sets
-            graph_similarity[i, j] = jaccard_similarity(member_connected_skills, candidate_connected_skills)
+            for j, candidate_row in candidates_df.iterrows():
+                candidate_skills = set([s.strip().lower() for s in candidate_row['Refined_Profile_Tokens'].split() if s.strip()])
+                
+                # Get connected skills from graph to enhance candidate skills
+                candidate_connected_skills = set(candidate_skills)
+                for skill in candidate_skills:
+                    if skill in graph_vectorizer.graph:
+                        for neighbor in graph_vectorizer.graph.neighbors(skill):
+                            candidate_connected_skills.add(neighbor.lower())
+                
+                # Calculate Jaccard similarity between enhanced skill sets
+                graph_similarity[i, j] = jaccard_similarity(member_connected_skills, candidate_connected_skills)
+                pbar.update(1)
     
     similarity_matrices['graph'] = graph_similarity
     print(f"✓ Graph matrix shape: {similarity_matrices['graph'].shape}")

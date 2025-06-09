@@ -6,6 +6,7 @@ import networkx as nx
 # from gensim.models import Word2Vec
 import numpy as np
 import random
+from tqdm import tqdm
 
 
 # Nodes are skills.
@@ -99,40 +100,32 @@ class GraphVectorizer:
         """
         if self.node2vec_model is None:
             raise ValueError("Model not trained. Train embeddings first.")
-        
         similarity_matrix = np.zeros((len(members_df), len(candidates_df)))
-        
-        for i, member_row in members_df.iterrows():
-            member_skills = [skill.strip() for skill in member_row['Refined_Description'].split() if skill.strip()]
-            
-            for j, candidate_row in candidates_df.iterrows():
-                candidate_skills = [skill.strip() for skill in candidate_row['Refined_Profile_Tokens'].split() if skill.strip()]
-                
-                # Calculate average embedding similarity
-                similarities = []
-                
-                for member_skill in member_skills:
-                    for candidate_skill in candidate_skills:
-                        try:
-                            # Get embeddings for both skills
-                            member_vec = self.node2vec_model.wv[member_skill]
-                            candidate_vec = self.node2vec_model.wv[candidate_skill]
-                            
-                            # Calculate cosine similarity
-                            sim = np.dot(member_vec, candidate_vec) / (
-                                np.linalg.norm(member_vec) * np.linalg.norm(candidate_vec)
-                            )
-                            similarities.append(sim)
-                        except KeyError:
-                            # Skill not in vocabulary
-                            continue
-                
-                # Average similarity
-                if similarities:
-                    similarity_matrix[i, j] = np.mean(similarities)
-                else:
-                    similarity_matrix[i, j] = 0
-        
+        total = len(members_df) * len(candidates_df)
+        print(f"Calculating graph-based similarity ({len(members_df)} members x {len(candidates_df)} candidates)...")
+        with tqdm(total=total, desc="Graph Similarity", ncols=80) as pbar:
+            for i, member_row in members_df.iterrows():
+                member_skills = [skill.strip() for skill in member_row['Refined_Description'].split() if skill.strip()]
+                for j, candidate_row in candidates_df.iterrows():
+                    candidate_skills = [skill.strip() for skill in candidate_row['Refined_Profile_Tokens'].split() if skill.strip()]
+                    similarities = []
+                    for member_skill in member_skills:
+                        for candidate_skill in candidate_skills:
+                            try:
+                                member_vec = self.node2vec_model.wv[member_skill]
+                                candidate_vec = self.node2vec_model.wv[candidate_skill]
+                                sim = np.dot(member_vec, candidate_vec) / (
+                                    np.linalg.norm(member_vec) * np.linalg.norm(candidate_vec)
+                                )
+                                similarities.append(sim)
+                            except KeyError:
+                                continue
+                    if similarities:
+                        similarity_matrix[i, j] = np.mean(similarities)
+                    else:
+                        similarity_matrix[i, j] = 0
+                    pbar.update(1)
+        print("Graph similarity computation complete.")
         return similarity_matrix
     
 

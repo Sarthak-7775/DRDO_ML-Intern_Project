@@ -210,6 +210,9 @@ class CompleteMatchingSystem:
         graph_file = "graph_similarity_matrix.csv"  # Use CSV, not PKL
         if not force_recompute and os.path.exists(graph_file):
             graph_similarity = self.graph_store.load_graph_similarity(graph_file)
+            # --- Fix: Unpack tuple if needed ---
+            if isinstance(graph_similarity, tuple):
+                graph_similarity = graph_similarity[0]
         if graph_similarity is None:
             graph_similarity = self.graph_store.compute_graph_similarity_jaccard(
                 self.members_df, self.candidates_df
@@ -218,38 +221,70 @@ class CompleteMatchingSystem:
         fcm_similarity = self.fcm_processor.calculate_fcm_similarity(self.members_df, self.candidates_df)
         return tfidf_similarity, fuzzy_similarity, graph_similarity, fcm_similarity
     def calculate_suitability_scores(self, force_recompute=False):
+        from tqdm import tqdm
         tfidf_sim, fuzzy_sim, graph_sim, fcm_sim = self.compute_all_similarities(force_recompute)
         final_scores = self.hybrid_scorer.calculate_final_scores(
             tfidf_sim, fuzzy_sim, graph_sim, fcm_sim,
             self.members_df, self.candidates_df
         )
         results = []
-        for i, member_row in self.members_df.iterrows():
-            for j, candidate_row in self.candidates_df.iterrows():
-                suitability_score = final_scores[i, j]
-                suitability_percentage = round(suitability_score * 100, 2)
-                results.append({
-                    'Candidate_ID': candidate_row.get('Candidate_ID', f'C{j+1}'),
-                    'Candidate_Name': candidate_row.get('Name', f'Candidate_{j+1}'),
-                    'Position_Applied': candidate_row.get('Job_Level_Applied', 'Unknown'),
-                    'Candidate_Department': candidate_row.get('Department_Applied', 'Unknown'),
-                    'Candidate_Skills': candidate_row.get('Skills', ''),
-                    'Candidate_Experience': candidate_row.get('Years_Of_Work_Experience', 0),
-                    'Member_ID': member_row.get('EmpID', f'M{i+1}'),
-                    'Member_Name': member_row.get('Name', f'Member_{i+1}'),
-                    'Member_Department': member_row.get('Department', 'Unknown'),
-                    'Member_Designation': member_row.get('Designation', 'Unknown'),
-                    'Member_Expertise': member_row.get('Expertise_Areas', ''),
-                    'Member_Experience': member_row.get('Years_of_Experience', 0),
-                    'Member_Availability': member_row.get('Availability_Status', 'Unknown'),
-                    'Member_City': member_row.get('City', 'Unknown'),
-                    'Member_Email': member_row.get('Email', ''),
-                    'Suitability_Score': suitability_score,
-                    'Suitability_Percentage': suitability_percentage
-                })
+        n_members = len(self.members_df)
+        n_candidates = len(self.candidates_df)
+        total = n_members * n_candidates
+        with tqdm(total=total, desc="Scoring", unit="pair", bar_format='{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]') as pbar:
+            for i, member_row in self.members_df.iterrows():
+                for j, candidate_row in self.candidates_df.iterrows():
+                    suitability_score = final_scores[i, j]
+                    suitability_percentage = round(suitability_score * 100, 2)
+                    results.append({
+                        'Candidate_ID': candidate_row.get('Candidate_ID', f'C{j+1}'),
+                        'Candidate_Name': candidate_row.get('Name', f'Candidate_{j+1}'),
+                        'Position_Applied': candidate_row.get('Job_Level_Applied', 'Unknown'),
+                        'Candidate_Department': candidate_row.get('Department_Applied', 'Unknown'),
+                        'Candidate_Skills': candidate_row.get('Skills', ''),
+                        'Candidate_Experience': candidate_row.get('Years_Of_Work_Experience', 0),
+                        'Member_ID': member_row.get('EmpID', f'M{i+1}'),
+                        'Member_Name': member_row.get('Name', f'Member_{i+1}'),
+                        'Member_Department': member_row.get('Department', 'Unknown'),
+                        'Member_Designation': member_row.get('Designation', 'Unknown'),
+                        'Member_Expertise': member_row.get('Expertise_Areas', ''),
+                        'Member_Experience': member_row.get('Years_of_Experience', 0),
+                        'Member_Availability': member_row.get('Availability_Status', 'Unknown'),
+                        'Member_City': member_row.get('City', 'Unknown'),
+                        'Member_Email': member_row.get('Email', ''),
+                        'Suitability_Score': suitability_score,
+                        'Suitability_Percentage': suitability_percentage
+                    })
+                    pbar.update(1)
         self.results_df = pd.DataFrame(results)
         print(f"✅ Generated {len(self.results_df)} candidate-member combinations")
         return self.results_df
+
+    def export_to_excel(self, filename='final_result.xlsx'):
+        if self.results_df is None:
+            print("❌ No results to export. Run calculate_suitability_scores() first.")
+            return False
+        top_matches_df = self.get_top_5_members_per_candidate()
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            top_matches_df.to_excel(writer, sheet_name='Top_5_Matches', index=False)
+            self.results_df.to_excel(writer, sheet_name='All_Results', index=False)
+        print(f"✅ Excel export completed: {filename}")
+        return True
+
+    def export_to_csv(self, filename='final_result.csv'):
+        if self.results_df is None:
+            print("❌ No results to export. Run calculate_suitability_scores() first.")
+            return False
+        # Export both top 5 matches and all results to separate CSVs, similar to Excel export
+        top_matches_df = self.get_top_5_members_per_candidate()
+        base, ext = os.path.splitext(filename)
+        top5_filename = f"{base}_top5{ext}"
+        allres_filename = f"{base}_all{ext}"
+        top_matches_df.to_csv(top5_filename, index=False)
+        self.results_df.to_csv(allres_filename, index=False)
+        print(f"✅ CSV export completed: {top5_filename} (top 5 matches), {allres_filename} (all results)")
+        return True
+    
     def get_top_5_members_per_candidate(self):
         if self.results_df is None:
             print("❌ No results available. Run calculate_suitability_scores() first.")
@@ -266,23 +301,13 @@ class CompleteMatchingSystem:
         top_matches_df = pd.DataFrame(top_matches)
         print(f"✅ Found top 5 matches for {len(candidates)} candidates")
         return top_matches_df
-    def export_to_excel(self, filename='final_result.xlsx'):
-        if self.results_df is None:
-            print("❌ No results to export. Run calculate_suitability_scores() first.")
-            return False
-        top_matches_df = self.get_top_5_members_per_candidate()
-        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
-            top_matches_df.to_excel(writer, sheet_name='Top_5_Matches', index=False)
-            self.results_df.to_excel(writer, sheet_name='All_Results', index=False)
-        print(f"✅ Excel export completed: {filename}")
-        return True
     
 
 def main():
     system = CompleteMatchingSystem()
     system.load_data()
     system.calculate_suitability_scores(force_recompute=False)
-    system.export_to_excel('final_result.xlsx')
+    system.export_to_csv('final_result.csv')
 
 if __name__ == "__main__":
     main()
