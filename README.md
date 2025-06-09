@@ -36,6 +36,8 @@ Intern_Project_DRDO/
 ├── hybrid_scoring.py                # (Legacy) hybrid scoring system
 ├── complete_matching_system.py      # Full pipeline: loads data, runs all models, outputs results
 ├── matching_results.csv             # Output: all member-candidate scores
+├── final_result_all.csv              # Output: all member-candidate scores (auto-generated, gitignored)
+├── final_result_top5.csv             # Output: top 5 matches per candidate (auto-generated, gitignored)
 ├── temp.txt                         # Project notes and TODOs
 ├── nltk_data/                       # Local NLTK resources
 └── ...
@@ -85,6 +87,8 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 - **graph_similarity_store.py**: Loads/saves precomputed graph similarity matrices (never recomputes during normal runs).
 - **complete_matching_system.py**: Orchestrates the full matching pipeline, integrates all models, outputs results and CSV.
 - **matching_results.csv**: Output: all member-candidate scores and details.
+- **final_result_all.csv**: Output: all member-candidate scores (auto-generated, gitignored).
+- **final_result_top5.csv**: Output: top 5 matches per candidate (auto-generated, gitignored).
 - **temp.txt**: Project notes, research plan, and TODOs.
 
 ---
@@ -98,6 +102,13 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 - The pipeline outputs detailed score breakdowns for each member-candidate pair, including individual model contributions.
 - All graph similarity is loaded from static files (`graph_similarity.csv`/`.npy`) for speed and reproducibility. No recomputation occurs during normal runs.
 - Skill weights for fuzzy matching are now data-driven and can be auto-updated from TF-IDF IDF values.
+
+---
+
+## Output Files and Version Control
+
+- The files `final_result_all.csv` and `final_result_top5.csv` are now the main outputs for all results and top 5 matches, respectively. These files are auto-generated and are **excluded from version control** via `.gitignore` because they can be recomputed locally at any time.
+- Do **not** commit these large result files to git. If you need to share results, use a cloud service or generate them as needed.
 
 ---
 
@@ -120,10 +131,12 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 - **[x]** Overall stability and efficiency improved
 - **[x]** FuzzyWuzzy and TF-IDF matching refined and integrated
 - **[x]** Complete-matching hybrid computation function integrated and made to work and produce output
-- **[x]** Output saved as matching_results.csv
+- **[x]** Output saved as matching_results.csv and as final_result_all.csv/final_result_top5.csv
 - **[x]** FuzzyCMeans added and used in hybrid scoring
 - **[x]** Skill dictionary and weights added to improve fuzzywuzzy performance
 - **[x]** Minor modifications for overall more stability and efficiency
+- **[x]** Progress bars and user-friendly output for all major computational loops
+- **[x]** Large result files excluded from git and documented
 - **[ ]** More explainability and visualization features — *planned*
 - **[ ]** Further domain-specific enhancements — *planned*
 
@@ -149,11 +162,10 @@ The following NLTK resources are required and are stored locally in `nltk_data/`
 
 - [ ] Explore and integrate alternative or improved matching models (e.g., transformer-based, domain-specific embeddings)
 - [ ] Add more explainability and visualization (e.g., why a match was made, skill overlap heatmaps)
-- [ ] Further refine skill extraction and normalization (e.g., using ontologies, more synonyms)
 - [ ] Add more robust error handling and logging
 - [ ] Make the pipeline more modular and user-configurable
 - [ ] Add a web or GUI front-end for interactive use
 
 ---
 
-*Last updated: June 2025*
+*Last updated: June 9, 2025*

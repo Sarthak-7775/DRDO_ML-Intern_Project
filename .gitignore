@@ -1,0 +1,4 @@
+# Ignore large and auto-generated result files
+final_result_all.csv
+final_result_top5.csv
+final_result.csv
