@@ -1,329 +1,288 @@
-# File names and columns correct only , check for node2vec usage
-# import all files here
-
-from tf_idf import TFIDFMatcher
-from fuzzy_enhancement import FuzzyMatcher
-from graph_vectorization import GraphVectorizer
-from hybrid_scoring import HybridScorer
-from fuzzy_cmeans import all_candidates_vs_all_members
-
-import pandas as pd
+import os
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-from fuzzywuzzy import fuzz, process
-import networkx as nx
-from node2vec import Node2Vec
+import pandas as pd
+from datetime import datetime
+from tf_idf import TFIDFMatcher
+from fuzzy_enhancement import get_or_compute_fuzzy_matrix, FuzzyMatcher
+from skill_dicts import synonym_dict, skill_weights
+
 import warnings
 warnings.filterwarnings('ignore')
 
-# Include all previous classes here or import them
-# from tfidf_implementation import TFIDFMatcher
-# from fuzzy_implementation import FuzzyMatcher
-# from graph_implementation import GraphVectorizer
-# from hybrid_scoring import HybridScorer
+# --- Hybrid Scorer and Graph Similarity Store from your working code ---
 
-class MemberCandidateMatchingSystem:
-    """
-    Complete member-candidate matching system
-    
-    Purpose: Orchestrates all components to find optimal matches
-    """
-    
-    def __init__(self, tfidf_weight=0.3, fuzzy_weight=0.3, graph_weight=0.4):
-        """
-        Initialize the complete matching system
-        
-        Parameters:
-        - tfidf_weight: Weight for TF-IDF similarity (0.3 = 30%)
-        - fuzzy_weight: Weight for fuzzy matching (0.3 = 30%)
-        - graph_weight: Weight for graph vectorization (0.4 = 40%)
-        """
+class OptimizedHybridScorer:
+    def __init__(self, graph_weight=0.40, fcm_weight=0.25, tfidf_weight=0.20, fuzzy_weight=0.15):
+        total = graph_weight + fcm_weight + tfidf_weight + fuzzy_weight
+        self.weights = {
+            'graph': graph_weight / total,
+            'fcm': fcm_weight / total,
+            'tfidf': tfidf_weight / total,
+            'fuzzy': fuzzy_weight / total
+        }
+    def calculate_experience_bonus(self, member_experience, min_experience):
+        if member_experience >= min_experience:
+            excess_years = member_experience - min_experience
+            return min(excess_years * 0.02, 0.15)
+        else:
+            deficit = min_experience - member_experience
+            return max(-deficit * 0.025, -0.10)
+    def calculate_availability_bonus(self, is_available):
+        return 0.08 if is_available else -0.12
+    def normalize_matrix(self, matrix):
+        if matrix.max() > matrix.min():
+            return (matrix - matrix.min()) / (matrix.max() - matrix.min())
+        return matrix
+    def calculate_final_scores(self, tfidf_similarity, fuzzy_similarity, graph_similarity, fcm_similarity, members_df, candidates_df):
+        n_members, n_candidates = len(members_df), len(candidates_df)
+        final_scores = np.zeros((n_members, n_candidates))
+        tfidf_norm = self.normalize_matrix(tfidf_similarity)
+        fuzzy_norm = self.normalize_matrix(fuzzy_similarity)
+        graph_norm = self.normalize_matrix(graph_similarity)
+        fcm_norm = self.normalize_matrix(fcm_similarity)
+        for i, member_row in members_df.iterrows():
+            for j, candidate_row in candidates_df.iterrows():
+                base_score = (
+                    self.weights['graph'] * graph_norm[i, j] +
+                    self.weights['fcm'] * fcm_norm[i, j] +
+                    self.weights['tfidf'] * tfidf_norm[i, j] +
+                    self.weights['fuzzy'] * fuzzy_norm[i, j]
+                )
+                exp_bonus = self.calculate_experience_bonus(
+                    member_row.get('Years_of_Experience', 0),
+                    candidate_row.get('Years_Of_Work_Experience', 0)
+                )
+                is_available = str(member_row.get('Availability_Status', '')).lower() == 'available'
+                avail_bonus = self.calculate_availability_bonus(is_available)
+                final_score = base_score + exp_bonus + avail_bonus
+                final_scores[i, j] = round(max(0.0, min(1.0, final_score)), 4)
+        return final_scores
+
+class GraphSimilarityStore:
+    @staticmethod
+    def save_graph_similarity(matrix, filename="graph_similarity_matrix.csv"):
+        """Save graph similarity matrix to CSV without headers/index"""
+        pd.DataFrame(matrix).to_csv(filename, index=False, header=False)
+        print(f"✅ Graph similarity matrix saved to {filename}")
+
+    @staticmethod
+    def load_graph_similarity(filename="graph_similarity_matrix.csv"):
+        """Load graph similarity matrix from CSV without headers"""
+        try:
+            matrix = pd.read_csv(filename, header=None).astype(float).values
+            print(f"✅ Graph similarity matrix loaded from {filename}")
+            return matrix, None
+        except FileNotFoundError:
+            print(f"⚠️ Graph similarity file not found: {filename}")
+            return None, None
+        except ValueError as e:
+            print(f"❌ Error loading graph similarity matrix: {e}")
+            return None, None
+
+    @staticmethod
+    def compute_graph_similarity_jaccard(members_df, candidates_df):
+        import networkx as nx
+        G = nx.Graph()
+        all_skill_sets = []
+        for skills in members_df['Refined_Description']:
+            skill_set = [skill.strip().lower() for skill in str(skills).split() if skill.strip()]
+            all_skill_sets.append(skill_set)
+        for skills in candidates_df['Refined_Profile_Tokens']:
+            skill_set = [skill.strip().lower() for skill in str(skills).split() if skill.strip()]
+            all_skill_sets.append(skill_set)
+        all_skills = set()
+        for skill_set in all_skill_sets:
+            all_skills.update(skill_set)
+        for skill in all_skills:
+            G.add_node(skill)
+        for skill_set in all_skill_sets:
+            for i, skill1 in enumerate(skill_set):
+                for j, skill2 in enumerate(skill_set):
+                    if i != j:
+                        if G.has_edge(skill1, skill2):
+                            G[skill1][skill2]['weight'] += 1
+                        else:
+                            G.add_edge(skill1, skill2, weight=1)
+        n_members = len(members_df)
+        n_candidates = len(candidates_df)
+        similarity_matrix = np.zeros((n_members, n_candidates))
+        for i, member_row in members_df.iterrows():
+            member_skills = set([skill.strip().lower() for skill in str(member_row['Refined_Description']).split() if skill.strip()])
+            for j, candidate_row in candidates_df.iterrows():
+                candidate_skills = set([skill.strip().lower() for skill in str(candidate_row['Refined_Profile_Tokens']).split() if skill.strip()])
+                if member_skills or candidate_skills:
+                    jaccard_sim = len(member_skills & candidate_skills) / len(member_skills | candidate_skills)
+                else:
+                    jaccard_sim = 0
+                neighborhood_sim = 0
+                if member_skills and candidate_skills:
+                    member_neighbors = set()
+                    candidate_neighbors = set()
+                    for skill in member_skills:
+                        if skill in G:
+                            member_neighbors.update(G.neighbors(skill))
+                    for skill in candidate_skills:
+                        if skill in G:
+                            candidate_neighbors.update(G.neighbors(skill))
+                    if member_neighbors or candidate_neighbors:
+                        neighborhood_sim = len(member_neighbors & candidate_neighbors) / len(member_neighbors | candidate_neighbors)
+                combined_sim = 0.6 * jaccard_sim + 0.4 * neighborhood_sim
+                similarity_matrix[i, j] = combined_sim
+        return similarity_matrix
+
+class FuzzyCMeansProcessor:
+    @staticmethod
+    def calculate_fcm_similarity(members_df, candidates_df):
+        n_members = len(members_df)
+        n_candidates = len(candidates_df)
+        fcm_matrix = np.zeros((n_members, n_candidates))
+        for i, member_row in members_df.iterrows():
+            for j, candidate_row in candidates_df.iterrows():
+                score = 0.0
+                member_dept = str(member_row.get('Department', '')).lower()
+                candidate_dept = str(candidate_row.get('Department_Applied', '')).lower()
+                if member_dept == candidate_dept:
+                    dept_score = 1.0
+                elif any(word in member_dept for word in candidate_dept.split()):
+                    dept_score = 0.7
+                else:
+                    dept_score = 0.2
+                score += 0.30 * dept_score
+                member_skills = set([s.strip().lower() for s in str(member_row.get('Expertise_Areas', '')).split(',') if s.strip()])
+                candidate_skills = set([s.strip().lower() for s in str(candidate_row.get('Skills', '')).split(',') if s.strip()])
+                if member_skills or candidate_skills:
+                    skills_score = len(member_skills & candidate_skills) / len(member_skills | candidate_skills)
+                else:
+                    skills_score = 0
+                score += 0.35 * skills_score
+                member_exp = member_row.get('Years_of_Experience', 0)
+                candidate_exp = candidate_row.get('Years_Of_Work_Experience', 0)
+                exp_diff = abs(member_exp - candidate_exp)
+                exp_score = max(0, 1 - exp_diff / 25)
+                score += 0.15 * exp_score
+                is_available = str(member_row.get('Availability_Status', '')).lower() == 'available'
+                avail_score = 1.0 if is_available else 0.3
+                score += 0.10 * avail_score
+                member_qual = str(member_row.get('Highest_Qualification', '')).lower()
+                candidate_qual = str(candidate_row.get('Highgest_Education_Qualification', '')).lower()
+                if member_qual == candidate_qual:
+                    qual_score = 1.0
+                elif any(q in member_qual for q in ['phd', 'mtech', 'msc', 'master']):
+                    qual_score = 0.8
+                else:
+                    qual_score = 0.5
+                score += 0.10 * qual_score
+                fcm_matrix[i, j] = round(score, 4)
+        return fcm_matrix
+
+class CompleteMatchingSystem:
+    def __init__(self):
         self.tfidf_matcher = TFIDFMatcher()
-        self.fuzzy_matcher = FuzzyMatcher()
-        self.graph_vectorizer = GraphVectorizer()
-        self.hybrid_scorer = HybridScorer(tfidf_weight, fuzzy_weight, graph_weight)
-        
+        self.hybrid_scorer = OptimizedHybridScorer()
+        self.graph_store = GraphSimilarityStore()
+        self.fcm_processor = FuzzyCMeansProcessor()
         self.members_df = None
         self.candidates_df = None
-        self.results = None
-    
-    def load_data(self, members_df, candidates_df):
-        """
-        Load and store member and candidate data
-        
-        Purpose: Prepares data for processing
-        """
-        self.members_df = members_df.copy()
-        self.candidates_df = candidates_df.copy()
-        
-        # Preprocess skills
-        self.members_df['Refined_Description'] = self.members_df['Expertise_Areas'].apply(self.preprocess_skills)
-        # Use the correct column name 'Skills' for candidate skills
-        self.candidates_df['Refined_Profile_Tokens'] = self.candidates_df['Skills'].apply(self.preprocess_skills)
-        
-        print(f"Loaded {len(self.members_df)} members and {len(self.candidates_df)} candidates")
-    
-    def preprocess_skills(self, text):
-        """
-        Clean and standardize skill text data
-        
-        Purpose: Normalizes skill names for better matching
-        """
-        if pd.isna(text):
-            return ""
-        # Convert to lowercase and clean
-        cleaned = text.lower().replace(',', ' ').replace('/', ' ').replace('-', ' ')
-        # Remove extra spaces
+        self.results_df = None
+    def load_data(self, members_file='member_dataset_refined.csv', candidates_file='candidate_dataset_refined.csv'):
+        self.members_df = pd.read_csv(members_file)
+        self.candidates_df = pd.read_csv(candidates_file)
+        self.members_df['Refined_Description'] = self.members_df['Expertise_Areas'].fillna('').apply(self._preprocess_skills)
+        self.candidates_df['Refined_Profile_Tokens'] = self.candidates_df['Skills'].fillna('').apply(self._preprocess_skills)
+        print(f"✅ Data loaded: {len(self.members_df)} members, {len(self.candidates_df)} candidates")
+    def _preprocess_skills(self, text):
+        if pd.isna(text) or text == '': return ""
+        cleaned = str(text).lower().replace(',', ' ').replace('/', ' ').replace('-', ' ')
         return ' '.join(cleaned.split())
-    
-    def get_or_compute_fcm_matrix(self, member_matrix, candidate_matrix, n_clusters=4, filename="fcm_similarity_matrix.pkl", force_recompute=False):
-        import pickle, os
-        if not force_recompute and os.path.exists(filename):
-            print(f"Loading cached FCM similarity matrix from {filename}...")
-            with open(filename, "rb") as f:
-                return pickle.load(f)
-        print("Computing FCM similarity matrix (this may take a while)...")
-        from fuzzy_cmeans import all_candidates_vs_all_members
-        n_members = member_matrix.shape[0]
-        n_candidates = candidate_matrix.shape[0]
-        fcm_results = all_candidates_vs_all_members(n_clusters=n_clusters)
-        fcm_similarity = np.zeros((n_members, n_candidates))
-        for cand in fcm_results:
-            fcm_similarity[:, cand['candidate_idx']] = cand['similarity_vector']
-        with open(filename, "wb") as f:
-            pickle.dump(fcm_similarity, f)
-        print(f"FCM similarity matrix computed and saved to {filename}")
-        return fcm_similarity
-
-    def get_or_compute_graph_matrix(self, n_members, n_candidates, filename="graph_similarity_matrix.pkl", force_recompute=False):
-        import pickle, os
-        if not force_recompute and os.path.exists(filename):
-            print(f"Loading cached graph similarity matrix from {filename}...")
-            with open(filename, "rb") as f:
-                return pickle.load(f)
-        print("Computing/loading graph similarity matrix...")
-        from graph_similarity_store import load_graph_similarity
-        graph_similarity, _ = load_graph_similarity()
-        if graph_similarity.shape != (n_members, n_candidates):
-            raise RuntimeError(f"Graph similarity shape mismatch: {graph_similarity.shape} vs ({n_members},{n_candidates})")
-        with open(filename, "wb") as f:
-            pickle.dump(graph_similarity, f)
-        print(f"Graph similarity matrix saved to {filename}")
-        return graph_similarity
-
-    def find_matches(self, force_recompute=False):
-        """
-        Execute the complete matching process
-        
-        Purpose: Runs all matching algorithms and produces results
-        """
-        import os, pickle
-        results_cache_file = "matching_results.pkl"
-        if not force_recompute and os.path.exists(results_cache_file):
-            print(f"Loading cached matching results from {results_cache_file}...")
-            with open(results_cache_file, "rb") as f:
-                self.results = pickle.load(f)
-            print(f"✓ Loaded {len(self.results)} member-candidate pairs from cache.")
-            return self.results
-
-        print("Starting member-candidate matching process...")
-        print("="*60)
-        # Step 1: TF-IDF Similarity
-        print("Step 1/6: Calculating TF-IDF similarity...")
+    def compute_all_similarities(self, force_recompute=False):
+        print("\n🔄 Computing similarity matrices...")
         member_vectors, candidate_vectors = self.tfidf_matcher.fit_transform(
             self.members_df['Refined_Description'],
             self.candidates_df['Refined_Profile_Tokens']
         )
         tfidf_similarity = self.tfidf_matcher.calculate_similarity(member_vectors, candidate_vectors)
-        print(f"✓ TF-IDF completed. Max similarity: {tfidf_similarity.max():.3f}")
-        def print_stats(name, mat):
-            print(f"{name}: min={mat.min():.3f}, max={mat.max():.3f}, mean={mat.mean():.3f}, shape={mat.shape}")
-        print_stats('TF-IDF', tfidf_similarity)
-        # Show a few sample preprocessed skills for sanity check
-        print("Sample member Refined_Description:", self.members_df['Refined_Description'].head(3).tolist())
-        print("Sample candidate Refined_Profile_Tokens:", self.candidates_df['Refined_Profile_Tokens'].head(3).tolist())
-
-        # Step 2: Fuzzy Enhanced Similarity (load from static file if available)
-        print("\nStep 2/6: Applying fuzzy matching enhancements...")
-        from fuzzy_enhancement import get_or_compute_fuzzy_matrix
-        fuzzy_similarity = get_or_compute_fuzzy_matrix(self.members_df, self.candidates_df, force_recompute=force_recompute)
-        print(f"✓ Fuzzy similarity ready. Max similarity: {fuzzy_similarity.max():.3f}")
-        print_stats('Fuzzy', fuzzy_similarity)
-
-        # Step 3: Fuzzy C-Means Clustering (improved: use dot product of memberships)
-        print("\nStep 3/6: Fuzzy C-Means clustering on skill vectors (improved)...")
-        member_matrix = self.tfidf_matcher.get_member_skill_matrix().toarray()
-        candidate_matrix = self.tfidf_matcher.get_candidate_skill_matrix().toarray()
-        fcm_similarity = self.get_or_compute_fcm_matrix(member_matrix, candidate_matrix, force_recompute=force_recompute)
-        print(f"✓ FCM completed. Max similarity: {fcm_similarity.max():.3f}")
-        print_stats('FCM', fcm_similarity)
-
-        # Step 4: Graph Vectorization
-        print("\nStep 4/6: Loading graph similarity matrix from static files...")
-        n_members = len(self.members_df)
-        n_candidates = len(self.candidates_df)
-        graph_similarity = self.get_or_compute_graph_matrix(n_members, n_candidates, force_recompute=force_recompute)
-        print(f"✓ Graph vectorization loaded. Max similarity: {graph_similarity.max():.3f}")
-        print_stats('Graph', graph_similarity)
-
-        # Step 5: Final Hybrid Scores (weighted sum)
-        print("\nStep 5/6: Calculating final hybrid scores...")
-        def norm(mat):
-            return (mat - mat.min()) / (mat.max() - mat.min()) if mat.max() > mat.min() else mat
-        tfidf_similarity_n = norm(tfidf_similarity)
-        fuzzy_similarity_n = norm(fuzzy_similarity)
-        graph_similarity_n = norm(graph_similarity)
-        fcm_similarity_n = norm(fcm_similarity)
-        # You can tune these weights as needed
-        final_scores = (
-            0.55 * graph_similarity_n +
-            0.20 * fcm_similarity_n +
-            0.15 * (fuzzy_similarity_n - tfidf_similarity_n) +
-            0.10 * tfidf_similarity_n
+        fuzzy_similarity = get_or_compute_fuzzy_matrix(
+            self.members_df, self.candidates_df, 
+            skill_weights=skill_weights, 
+            force_recompute=force_recompute
         )
-        final_scores = np.clip(final_scores, 0, 1)
-        print(f"✓ Hybrid scoring completed. Max score: {final_scores.max():.3f}")
-
-        # Step 6: Generate Results DataFrame
-        print("\nStep 6/6: Generating results...")
+        graph_similarity = None
+        graph_file = "graph_similarity_matrix.csv"  # Use CSV, not PKL
+        if not force_recompute and os.path.exists(graph_file):
+            graph_similarity = self.graph_store.load_graph_similarity(graph_file)
+        if graph_similarity is None:
+            graph_similarity = self.graph_store.compute_graph_similarity_jaccard(
+                self.members_df, self.candidates_df
+            )
+            self.graph_store.save_graph_similarity(graph_similarity, graph_file)
+        fcm_similarity = self.fcm_processor.calculate_fcm_similarity(self.members_df, self.candidates_df)
+        return tfidf_similarity, fuzzy_similarity, graph_similarity, fcm_similarity
+    def calculate_suitability_scores(self, force_recompute=False):
+        tfidf_sim, fuzzy_sim, graph_sim, fcm_sim = self.compute_all_similarities(force_recompute)
+        final_scores = self.hybrid_scorer.calculate_final_scores(
+            tfidf_sim, fuzzy_sim, graph_sim, fcm_sim,
+            self.members_df, self.candidates_df
+        )
         results = []
         for i, member_row in self.members_df.iterrows():
             for j, candidate_row in self.candidates_df.iterrows():
+                suitability_score = final_scores[i, j]
+                suitability_percentage = round(suitability_score * 100, 2)
                 results.append({
-                    'Member_ID': member_row.get('EmpID', ''),
-                    'Member_Name': member_row.get('Name', ''),
-                    'Member_Experience': member_row.get('Years_of_Experience', ''),
-                    'Member_Available': member_row.get('Availability_Status', ''),
-                    'Candidate_ID': candidate_row.get('Candidate_ID', ''),
-                    'Position': candidate_row.get('Job_Level_Applied', ''),
-                    'Min_Experience': candidate_row.get('Years_Of_Work_Experience', ''),
-                    'TF_IDF_Score': tfidf_similarity[i, j],
-                    'Fuzzy_Score': fuzzy_similarity[i, j],
-                    'FCM_Score': fcm_similarity[i, j],
-                    'Graph_Score': graph_similarity[i, j],
-                    'Final_Score': final_scores[i, j],
-                    'Suitability_Percentage': final_scores[i, j] * 100
+                    'Candidate_ID': candidate_row.get('Candidate_ID', f'C{j+1}'),
+                    'Candidate_Name': candidate_row.get('Name', f'Candidate_{j+1}'),
+                    'Position_Applied': candidate_row.get('Job_Level_Applied', 'Unknown'),
+                    'Candidate_Department': candidate_row.get('Department_Applied', 'Unknown'),
+                    'Candidate_Skills': candidate_row.get('Skills', ''),
+                    'Candidate_Experience': candidate_row.get('Years_Of_Work_Experience', 0),
+                    'Member_ID': member_row.get('EmpID', f'M{i+1}'),
+                    'Member_Name': member_row.get('Name', f'Member_{i+1}'),
+                    'Member_Department': member_row.get('Department', 'Unknown'),
+                    'Member_Designation': member_row.get('Designation', 'Unknown'),
+                    'Member_Expertise': member_row.get('Expertise_Areas', ''),
+                    'Member_Experience': member_row.get('Years_of_Experience', 0),
+                    'Member_Availability': member_row.get('Availability_Status', 'Unknown'),
+                    'Member_City': member_row.get('City', 'Unknown'),
+                    'Member_Email': member_row.get('Email', ''),
+                    'Suitability_Score': suitability_score,
+                    'Suitability_Percentage': suitability_percentage
                 })
-        self.results = pd.DataFrame(results)
-        self.results = self.results.sort_values('Final_Score', ascending=False)
-        with open(results_cache_file, "wb") as f:
-            pickle.dump(self.results, f)
-        print(f"✓ Results generated, sorted, and cached to {results_cache_file}\n{'='*60}")
-        print(f"🎯 Matching process completed! Found {len(self.results)} member-candidate pairs.")
-        return self.results
-    
-    def print_detailed_results(self, top_n=10):
-        """
-        Print detailed matching results
-        
-        Purpose: Displays top matches with score breakdowns
-        """
-        if self.results is None:
-            print("No results available. Run find_matches() first.")
-            return
-        
-        print(f"\n📊 TOP {top_n} MEMBER-CANDIDATE MATCHES (Minimal View)")
-        print("="*80)
-        
-        for idx, row in self.results.head(top_n).iterrows():
-            print(f"{idx+1}. {row['Member_Name']} → {row['Position']} | Suitability: {row['Suitability_Percentage']:.1f}% | Graph: {row['Graph_Score']:.3f} | FCM: {row['FCM_Score']:.3f} | Fuzzy: {row['Fuzzy_Score']:.3f} | TF-IDF: {row['TF_IDF_Score']:.3f}")
-        print("-"*70)
-    
-    def get_best_matches_by_candidate(self):
-        """
-        Get the best member match for each candidate position
-        
-        Purpose: Provides a summary of optimal assignments
-        """
-        if self.results is None:
-            print("No results available. Run find_matches() first.")
+        self.results_df = pd.DataFrame(results)
+        print(f"✅ Generated {len(self.results_df)} candidate-member combinations")
+        return self.results_df
+    def get_top_5_members_per_candidate(self):
+        if self.results_df is None:
+            print("❌ No results available. Run calculate_suitability_scores() first.")
             return None
-        
-        best_matches = self.results.groupby('Candidate_ID').first().reset_index()
-        
-        print("\n🏆 BEST MEMBER FOR EACH CANDIDATE POSITION")
-        print("="*60)
-        for _, row in best_matches.iterrows():
-            print(f"{row['Position']} → {row['Member_Name']} ({row['Suitability_Percentage']:.1f}%)")
-        
-        return best_matches
+        top_matches = []
+        candidates = self.results_df['Candidate_ID'].unique()
+        for candidate_id in candidates:
+            candidate_results = self.results_df[self.results_df['Candidate_ID'] == candidate_id]
+            top_5 = candidate_results.nlargest(5, 'Suitability_Score')
+            for rank, (_, row) in enumerate(top_5.iterrows(), 1):
+                match_record = row.to_dict()
+                match_record['Rank'] = rank
+                top_matches.append(match_record)
+        top_matches_df = pd.DataFrame(top_matches)
+        print(f"✅ Found top 5 matches for {len(candidates)} candidates")
+        return top_matches_df
+    def export_to_excel(self, filename='final_result.xlsx'):
+        if self.results_df is None:
+            print("❌ No results to export. Run calculate_suitability_scores() first.")
+            return False
+        top_matches_df = self.get_top_5_members_per_candidate()
+        with pd.ExcelWriter(filename, engine='openpyxl') as writer:
+            top_matches_df.to_excel(writer, sheet_name='Top_5_Matches', index=False)
+            self.results_df.to_excel(writer, sheet_name='All_Results', index=False)
+        print(f"✅ Excel export completed: {filename}")
+        return True
     
-    def export_results(self, filename='matching_results.csv'):
-        """
-        Export results to CSV file
-        
-        Purpose: Saves results for further analysis or record keeping
-        """
-        if self.results is None:
-            print("No results available. Run find_matches() first.")
-            return
-        
-        self.results.to_csv(filename, index=False)
-        print(f"✓ Results exported to {filename}")
 
-
-# Remove any top-level test/demo code from graph_vectorization.py and tf_idf.py
-# Only keep class/function definitions and wrap any test/demo code in if __name__ == "__main__":
-# This prevents recomputation and unwanted output when importing these modules.
-#
-# No changes needed in this file, but you must update graph_vectorization.py and tf_idf.py as described.
-#
-# For example, in graph_vectorization.py:
-# if __name__ == "__main__":
-#     # Example/test/demo code here
-#     pass
-#
-# In tf_idf.py:
-# if __name__ == "__main__":
-#     # Example/test/demo code here
-#     pass
-#
-# This will ensure that only the main script controls computation and output.
+def main():
+    system = CompleteMatchingSystem()
+    system.load_data()
+    system.calculate_suitability_scores(force_recompute=False)
+    system.export_to_excel('final_result.xlsx')
 
 if __name__ == "__main__":
-    # Load your data (adjust column names to match your CSV files)
-    members_df = pd.read_csv('member_dataset_refined.csv')
-    candidates_df = pd.read_csv('candidate_dataset_refined.csv')
-
-    # Initialize the matching system with default weights
-    matching_system = MemberCandidateMatchingSystem(
-        tfidf_weight=0.15,     # 15% weight to TF-IDF
-        fuzzy_weight=0.15,     # 15% weight to fuzzy matching
-        graph_weight=0.7       # 70% weight to graph embeddings (dominant)
-    )
-
-    # Load data and run matching
-    matching_system.load_data(members_df, candidates_df)
-    results = matching_system.find_matches()
-
-    # Display detailed results
-    matching_system.print_detailed_results(top_n=10)
-
-    # Get best match for each candidate
-    best_matches = matching_system.get_best_matches_by_candidate()
-
-    # Export results
-    matching_system.export_results('matching_results.csv')
-
-    # Custom Configuration example
-    # Configuration for exact keyword matching priority
-    exact_matching_system = MemberCandidateMatchingSystem(
-        tfidf_weight=0.2,
-        fuzzy_weight=0.1,
-        graph_weight=0.7
-    )
-
-    # Configuration for semantic relationship priority (graph still dominant)
-    semantic_matching_system = MemberCandidateMatchingSystem(
-        tfidf_weight=0.1,
-        fuzzy_weight=0.2,
-        graph_weight=0.7
-    )
-
-    # Configuration for balanced approach with fuzzy emphasis (graph still dominant)
-    fuzzy_emphasis_system = MemberCandidateMatchingSystem(
-        tfidf_weight=0.1,
-        fuzzy_weight=0.2,
-        graph_weight=0.7
-    )
+    main()
