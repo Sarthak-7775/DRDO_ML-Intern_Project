@@ -1,0 +1,44 @@
+- updation of dataset - suggest similar words to update skill dict 
+- scalability of project
+- analysis of peformance - time complexity / (light in size- prefferably)
+- update csv file introduce more randomness - i template for descriptiona dn add more skills 
+- make a program - able to select multiple candidates and on that basis choose a group of members that suit the 
+
+-----
+prog1 : { 1 can -> 2-3 members } && { n can -> single list with suitabiliity }
+-----
+prog2 : { n candidates for a subject (variying fields of expertise) ->  } 
+    static graph ... candidate data points ...  cluster - divide ... obtain different skill sets ... 
+
+    4 can -> work in data analytics
+    3 can -> work in web swd
+    1 can -> microcontroller swd
+    ---> form cluster : based on weighted averages 
+    -> run program based on clusters
+    -> obtain suitability cluster-wise considered
+    -> avoid chosing from the same cluseters ... while maximizing sutabilit
+    -> sol : take max from one cluseter - avoid duplication 
+    ---> obtain proper non duplicated suitability 
+---
+ 
+
+future prospective : integration in DRDO-Ceptam system
+    -> Tech Stack : web-api (.NET-C#) || FastAPI , angular 
+
+    # concept 1 
+    -> implementation ---> mathematical concept to C# --- conversion fo logic (difficulty high)
+    -> need : deep knowledge and improvment of system natively
+
+    # concept 2
+    -> separate system - easier implementation - works as add on module - use JSON
+    -> need : 
+
+    # concept 3 
+    -> frame-work enables use of foriegn-language-code
+
+
+---> 
+
+
+
+
