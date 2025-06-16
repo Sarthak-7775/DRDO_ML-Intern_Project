@@ -1,7 +1,8 @@
-- updation of dataset - suggest similar words to update skill dict 
-- scalability of project
 - analysis of peformance - time complexity / (light in size- prefferably)
 - update csv file introduce more randomness - i template for descriptiona dn add more skills 
+
+- scalability of project
+- updation of dataset - suggest similar words to update skill dict 
 - make a program - able to select multiple candidates and on that basis choose a group of members that suit the 
 
 -----
