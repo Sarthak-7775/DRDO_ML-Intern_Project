@@ -155,7 +155,7 @@ Intern_Project_DRDO/
 ├── Selection Programs [PARTIALLY IMPLEMENTED]
 │   ├── complete_matching_system.py      # Full pipeline orchestration
 │   ├── hybrid_scoring.py                # Legacy hybrid scoring system
-│   └── [MISSING] program1_direct_selection.py     # Direct skill-based ranking
+│   └── program1_direct_selection.py     # Direct skill-based ranking
 │   └── [MISSING] program2_cluster_selection.py    # Clustering-based selection
 │   └── [MISSING] hybrid_selection_engine.py       # Combined Program 1 & 2
 │   └── [MISSING] duplicate_resolution.py          # Advanced duplicate handling
@@ -187,7 +187,7 @@ Intern_Project_DRDO/
 │   ├── c_means_fuzzy_matching_results.csv        # C-means specific results
 │   ├── optimized_matching_results_20250609_103055_detailed.csv
 │   ├── optimized_matching_results_20250609_103055_summary.csv
-│   └── [MISSING] program1_results.csv             # Program 1 specific outputs
+│   └── program1_results.csv             # Program 1 specific outputs
 │   └── [MISSING] program2_results.csv             # Program 2 specific outputs
 │
 ├── Documentation & Resources
