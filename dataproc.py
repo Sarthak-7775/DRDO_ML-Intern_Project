@@ -12,9 +12,9 @@ os.makedirs(nltk_data_dir, exist_ok=True)
 nltk.data.path.insert(0, nltk_data_dir)
 
 # Download NLTK resources to the local folder (only if needed)
-# nltk.download('stopwords', download_dir=nltk_data_dir)
-# nltk.download('punkt', download_dir=nltk_data_dir)
-# nltk.download('wordnet', download_dir=nltk_data_dir)
+# nltk.download('stopwords')
+# nltk.download('punkt')
+# nltk.download('wordnet')
 
 def extract_meaningful_tokens(text):
     if not isinstance(text, str):
