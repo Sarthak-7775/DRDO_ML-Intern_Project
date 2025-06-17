@@ -5,6 +5,8 @@
 - updation of dataset - suggest similar words to update skill dict 
 - make a program - able to select multiple candidates and on that basis choose a group of members that suit the 
 
+- - - - -
+
 -----
 prog1 : { 1 can -> 2-3 members } && { n can -> single list with suitabiliity }
 -----
@@ -22,6 +24,36 @@ prog2 : { n candidates for a subject (variying fields of expertise) ->  }
     ---> obtain proper non duplicated suitability 
 ---
  
+- - - - -
+
+<----  Final ---->
+
+---> divide in groups on basis of skills only (no work_experience, education qualification, past_judging)
+    Rectify above and create a new file for this which is based on pure skills
+    as most of the members are experienced and highly qualified
+
+-> Program 1 
+    -- take input the no of candidates (no limit on number of candidates)
+    -- based on their skills treat them as a single candidate
+    -- Suggest top 10 members based on skills (third person choice to select the best 2 members)
+
+-> Program 2
+    -- take candidates as input
+    -- divide them into two groups (will see can be random or based on some skills)
+    -- apply Program1 on both the groups and suggest members
+    -- remove duplicacy (if member1 appear on 1st rank in groupA && in 3rd Rank in Group B,
+       remove it from group B)
+    -- return final top10 members after duplicacy removal
+---
+
+
+--> we may also return a final list which is best of Program1 or Program2 either using this
+    duplicacy removal logic or chossing common members from both of them
+
+<----  Final ----/>
+
+
+- - - - - 
 
 future prospective : integration in DRDO-Ceptam system
     -> Tech Stack : web-api (.NET-C#) || FastAPI , angular 
