@@ -23,9 +23,22 @@ prog2 : { n candidates for a subject (variying fields of expertise) ->  }
     -> sol : take max from one cluseter - avoid duplication 
     ---> obtain proper non duplicated suitability 
 ---
+<<<<<<< HEAD
  
 - - - - -
 
+=======
+Final aim -> n candidates -> suitability list
+
+
+Our Interpretation
+Program 1 exist in the final_top5.csv
+For Program2 -> extract resuls from program 1 , 
+construct clusters based on suitability,
+suggest a final list based on weighted average
+
+--------
+>>>>>>> refs/remotes/origin/main
 <----  Final ---->
 
 ---> divide in groups on basis of skills only (no work_experience, education qualification, past_judging)
@@ -51,9 +64,14 @@ prog2 : { n candidates for a subject (variying fields of expertise) ->  }
     duplicacy removal logic or chossing common members from both of them
 
 <----  Final ----/>
+<<<<<<< HEAD
 
 
 - - - - - 
+=======
+---/-
+
+>>>>>>> refs/remotes/origin/main
 
 future prospective : integration in DRDO-Ceptam system
     -> Tech Stack : web-api (.NET-C#) || FastAPI , angular 
@@ -74,4 +92,4 @@ future prospective : integration in DRDO-Ceptam system
 
 
 
-
+  
