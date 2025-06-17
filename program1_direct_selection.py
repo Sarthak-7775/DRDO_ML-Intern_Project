@@ -15,7 +15,7 @@ try:
     from complete_matching_system import CompleteMatchingSystem
 except ImportError:
     print("❌ Error: complete_matching_system.py not found in the current directory.")
-    print("Please ensure the file is in the same directory as program1.py")
+    print("Please ensure the file is in the same directory as program1_direct_selection.py")
     sys.exit(1)
 
 
