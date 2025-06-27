@@ -306,7 +306,7 @@ class CompleteMatchingSystem:
 def main():
     system = CompleteMatchingSystem()
     system.load_data()
-    system.calculate_suitability_scores(force_recompute=False)
+    system.calculate_suitability_scores(force_recompute=True)    
     system.export_to_csv('final_result.csv')
 
 if __name__ == "__main__":
