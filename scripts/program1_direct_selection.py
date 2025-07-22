@@ -304,8 +304,9 @@ class CandidateMergingSystem:
     def save_results(self, top_matches, filename='program1_results.csv'):
         """Save results to CSV file."""
         try:
-            top_matches.to_csv(filename, index=False)
-            print(f"\n💾 Results saved to: {filename}")
+            output_path = os.path.join('data/results', filename)
+            top_matches.to_csv(output_path, index=False)
+            print(f"\n💾 Results saved to: {output_path}")
             return True
         except Exception as e:
             print(f"❌ Error saving results: {e}")

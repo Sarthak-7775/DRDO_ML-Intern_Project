@@ -1,8 +1,8 @@
-from data import members_df, candidates_df
+from backend.services.data import members_df, candidates_df
 from tf_idf import TFIDFMatcher
 from fuzzywuzzy import fuzz, process
 import numpy as np
-from skill_dicts import synonym_dict, skill_weights
+from backend.services.skill_dicts import synonym_dict, skill_weights
 import os
 import pickle
 from tqdm import tqdm

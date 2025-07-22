@@ -48,8 +48,8 @@ def prioritize_tokens(row, top_n=10):
     return ' '.join(prioritized)
 
 def main():
-    input_file = 'candidate_dataset_raw.csv'
-    output_file = 'candidate_dataset_refined.csv'
+    input_file = '../../data/raw/candidate_dataset_raw.csv'
+    output_file = '../../data/processed/candidate_dataset_refined.csv'
     df = pd.read_csv(input_file)
 
     df['Refined_Profile_Tokens'] = df.apply(lambda row: prioritize_tokens(row, top_n=10), axis=1)

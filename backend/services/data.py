@@ -1,8 +1,8 @@
 import pandas as pd
 
 def load_your_data():
-    members_df = pd.read_csv(r'member_dataset_refined.csv')
-    candidates_df = pd.read_csv(r'candidate_dataset_refined.csv')
+    members_df = pd.read_csv('data/processed/member_dataset_refined.csv')
+    candidates_df = pd.read_csv('data/processed/candidate_dataset_refined.csv')
     return members_df, candidates_df
 
 

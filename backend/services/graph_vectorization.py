@@ -1,6 +1,6 @@
 # using Word2Vec instead of Node2Vec as it is not getting installed properly
 # The main difference is that you will need to generate random walks yourself, as Word2Vec does not handle graphs directly.
-from data import members_df, candidates_df
+from backend.services.data import members_df, candidates_df
 from node2vec import Node2Vec
 import networkx as nx
 # from gensim.models import Word2Vec

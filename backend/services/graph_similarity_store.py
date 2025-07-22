@@ -4,7 +4,7 @@ from tqdm import tqdm
 
 # Save the graph similarity matrix to a .npy file and DataFrame to CSV
 
-def save_graph_similarity(graph_similarity, members_df, candidates_df, npy_path='graph_similarity.npy', csv_path='graph_similarity.csv'):
+def save_graph_similarity(graph_similarity, members_df, candidates_df, npy_path='data/similarity/graph_similarity.npy', csv_path='data/similarity/graph_similarity.csv'):
     np.save(npy_path, graph_similarity)
     member_names = members_df['Name'] if 'Name' in members_df.columns else members_df.index.astype(str)
     candidate_names = candidates_df['Name'] if 'Name' in candidates_df.columns else candidates_df.index.astype(str)
@@ -21,7 +21,7 @@ def save_graph_similarity(graph_similarity, members_df, candidates_df, npy_path=
 
 # Load the graph similarity matrix from .npy file and DataFrame from CSV
 
-def load_graph_similarity(npy_path='graph_similarity.npy', csv_path='graph_similarity.csv'):
+def load_graph_similarity(npy_path='data/similarity/graph_similarity.npy', csv_path='data/similarity/graph_similarity.csv'):
     graph_similarity = np.load(npy_path)
     sim_df = pd.read_csv(csv_path, index_col=0)
     print(f"Loaded graph similarity matrix from {npy_path} and DataFrame from {csv_path}")

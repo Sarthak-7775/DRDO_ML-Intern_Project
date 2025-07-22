@@ -4,7 +4,7 @@ import pandas as pd
 from datetime import datetime
 from tf_idf import TFIDFMatcher
 from fuzzy_enhancement import get_or_compute_fuzzy_matrix, FuzzyMatcher
-from skill_dicts import synonym_dict, skill_weights
+from backend.services.skill_dicts import synonym_dict, skill_weights
 
 import warnings
 warnings.filterwarnings('ignore')
@@ -60,13 +60,13 @@ class OptimizedHybridScorer:
 
 class GraphSimilarityStore:
     @staticmethod
-    def save_graph_similarity(matrix, filename="graph_similarity_matrix.csv"):
+    def save_graph_similarity(matrix, filename="data/similarity/graph_similarity_matrix.csv"):
         """Save graph similarity matrix to CSV without headers/index"""
         pd.DataFrame(matrix).to_csv(filename, index=False, header=False)
         print(f"✅ Graph similarity matrix saved to {filename}")
 
     @staticmethod
-    def load_graph_similarity(filename="graph_similarity_matrix.csv"):
+    def load_graph_similarity(filename="data/similarity/graph_similarity_matrix.csv"):
         """Load graph similarity matrix from CSV without headers"""
         try:
             matrix = pd.read_csv(filename, header=None).astype(float).values
@@ -184,7 +184,7 @@ class CompleteMatchingSystem:
         self.members_df = None
         self.candidates_df = None
         self.results_df = None
-    def load_data(self, members_file='member_dataset_refined.csv', candidates_file='candidate_dataset_refined.csv'):
+    def load_data(self, members_file='data/processed/member_dataset_refined.csv', candidates_file='data/processed/candidate_dataset_refined.csv'):
         self.members_df = pd.read_csv(members_file)
         self.candidates_df = pd.read_csv(candidates_file)
         self.members_df['Refined_Description'] = self.members_df['Expertise_Areas'].fillna('').apply(self._preprocess_skills)
@@ -207,7 +207,7 @@ class CompleteMatchingSystem:
             force_recompute=force_recompute
         )
         graph_similarity = None
-        graph_file = "graph_similarity_matrix.csv"  # Use CSV, not PKL
+        graph_file = "data/similarity/graph_similarity_matrix.csv"  # Use CSV, not PKL
         if not force_recompute and os.path.exists(graph_file):
             graph_similarity = self.graph_store.load_graph_similarity(graph_file)
             # --- Fix: Unpack tuple if needed ---
@@ -260,7 +260,7 @@ class CompleteMatchingSystem:
         print(f"✅ Generated {len(self.results_df)} candidate-member combinations")
         return self.results_df
 
-    def export_to_excel(self, filename='final_result.xlsx'):
+    def export_to_excel(self, filename='data/results/final_result.xlsx'):
         if self.results_df is None:
             print("❌ No results to export. Run calculate_suitability_scores() first.")
             return False
@@ -271,7 +271,7 @@ class CompleteMatchingSystem:
         print(f"✅ Excel export completed: {filename}")
         return True
 
-    def export_to_csv(self, filename='final_result.csv'):
+    def export_to_csv(self, filename='data/results/final_result.csv'):
         if self.results_df is None:
             print("❌ No results to export. Run calculate_suitability_scores() first.")
             return False
@@ -307,7 +307,7 @@ def main():
     system = CompleteMatchingSystem()
     system.load_data()
     system.calculate_suitability_scores(force_recompute=True)    
-    system.export_to_csv('final_result.csv')
+    system.export_to_csv('data/results/final_result.csv')
 
 if __name__ == "__main__":
     main()

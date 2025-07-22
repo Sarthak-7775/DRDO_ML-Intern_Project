@@ -141,11 +141,11 @@ def main():
     
     # Update member dataset
     print("\n📊 Updating Member Dataset...")
-    update_csv("old_member_dataset_raw.csv", "member_dataset_raw.csv", is_member=True)
+    update_csv("../../data/raw/old_member_dataset_raw.csv", "../../data/processed/member_dataset_raw.csv", is_member=True)
     
     # Update candidate dataset  
     print("\n👥 Updating Candidate Dataset...")
-    update_csv("old_candidate_dataset_raw.csv", "candidate_dataset_raw.csv", is_member=False)
+    update_csv("../../data/raw/old_candidate_dataset_raw.csv", "../../data/processed/candidate_dataset_raw.csv", is_member=False)
     
 
 if __name__ == "__main__":

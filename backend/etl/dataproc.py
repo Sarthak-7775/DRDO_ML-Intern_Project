@@ -79,8 +79,8 @@ def extract_prioritized_tokens(row, top_n=10):
     return ' '.join(prioritized)
 
 def main():
-    input_csv = 'member_dataset_raw.csv'
-    output_csv = 'member_dataset_refined.csv'
+    input_csv = '../../data/raw/member_dataset_raw.csv'
+    output_csv = '../../data/processed/member_dataset_refined.csv'
     df = pd.read_csv(input_csv)
     # Extract from description 
     df['Refined_Description'] = df['Work_Experience_Description'].apply(extract_meaningful_tokens)

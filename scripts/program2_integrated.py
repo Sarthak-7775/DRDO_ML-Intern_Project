@@ -444,7 +444,7 @@ class IntegratedProgram2:
             return
         
         # Use fixed filename instead of timestamp-based name
-        filename = "program2_results.csv"
+        filename = os.path.join('data/results', "program2_results.csv")
         
         # Convert results to DataFrame
         results_data = []

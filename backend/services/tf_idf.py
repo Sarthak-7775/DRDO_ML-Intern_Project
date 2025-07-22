@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from data import members_df, candidates_df
+from backend.services.data import members_df, candidates_df
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from tqdm import tqdm

@@ -10,8 +10,8 @@ from skill_dicts import skill_weights
 
 if __name__ == "__main__":
     print("Forcing update of all matching system caches...")
-    members_df = pd.read_csv('member_dataset_refined.csv')
-    candidates_df = pd.read_csv('candidate_dataset_refined.csv')
+    members_df = pd.read_csv('../../data/processed/member_dataset_refined.csv')
+    candidates_df = pd.read_csv('../../data/processed/candidate_dataset_refined.csv')
     # Force recompute and update fuzzy similarity matrix
     get_or_compute_fuzzy_matrix(members_df, candidates_df, skill_weights=skill_weights, force_recompute=True)
     print("All caches updated!")

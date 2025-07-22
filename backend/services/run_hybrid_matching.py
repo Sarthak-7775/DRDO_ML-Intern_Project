@@ -13,8 +13,8 @@ from tf_idf import TFIDFMatcher
 from fuzzy_enhancement import FuzzyMatcher, get_or_compute_fuzzy_matrix
 from fuzzy_cmeans import FuzzyCandidateMemberMatcher
 from graph_vectorization import GraphVectorizer
-from data import members_df, candidates_df
-from skill_dicts import synonym_dict, skill_weights
+from backend.services.data import members_df, candidates_df
+from backend.services.skill_dicts import synonym_dict, skill_weights
 
 def generate_similarity_matrices():
     """
@@ -193,7 +193,7 @@ def run_optimized_hybrid_matching():
     
     # 5. Export results to Excel
     print("\n💾 Exporting results to Excel...")
-    excel_filename = f"optimized_matching_results_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    excel_filename = f"data/results/optimized_matching_results_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     export_success = scorer.export_to_excel(
         matching_results,
         similarity_matrices,
