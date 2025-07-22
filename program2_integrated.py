@@ -251,7 +251,7 @@ class IntegratedProgram2:
         
         return cluster_analysis
 
-    def program1_advanced_matching(self, candidate_group, top_k=15):
+    def program1_advanced_matching(self, candidate_group, top_k=5):
         """
         Advanced Program1 matching algorithm with enhanced scoring
         """
@@ -423,12 +423,12 @@ class IntegratedProgram2:
         print(f"\n--- Step 4: Duplicate Removal ---")
         final_members = self.remove_duplicates_advanced(group_results)
         
-        # Step 5: Return top 10
-        top_10_members = final_members[:10]
+        # Step 5: Return top 5
+        top_5_members = final_members[:5]
         
-        print(f"\n🏆 FINAL RESULTS: TOP 10 MEMBERS")
+        print(f"\n🏆 FINAL RESULTS: TOP 5 MEMBERS")
         print("=" * 60)
-        for i, member in enumerate(top_10_members, 1):
+        for i, member in enumerate(top_5_members, 1):
             print(f"{i:2d}. {member['name']} ({member['member_id']})")
             print(f"    {member['department']} | {member['designation']}")
             print(f"    Score: {member['composite_score']:.4f} | "
@@ -436,7 +436,7 @@ class IntegratedProgram2:
             print(f"    Skills: {', '.join(member['common_skills'][:3])}")
             print("-" * 60)
         
-        return top_10_members
+        return top_5_members
 
     def save_results(self, results, candidate_ids):
         """Save results to CSV file named program2_results.csv"""
@@ -513,8 +513,17 @@ def main():
         
         print(f"\n✅ Received {len(candidate_ids)} candidate IDs: {', '.join(candidate_ids)}")
         
+
+        #timing-start
+        # import time 
+        # start = time.time()
+
         # Execute the pipeline
         results = program2.execute_integrated_pipeline(candidate_ids)
+        
+        #timing-end
+        # end = time.time()
+        # print("time : " + str(end-start))
         
         # Save results
         if results:
