@@ -1,6 +1,6 @@
 Rank,Member_ID,Member_Name,Department,Designation,Experience_Years,Judging_Count,Composite_Score,Skill_Overlap_Score,Semantic_Similarity,Common_Skills,Source_Candidate_IDs
-1,EMP0185,Lindsey Weber,Civil Engineering,Professor,37,16,0.6993457085960687,0.6666666666666666,0.6083952096470103,"hydrology, environmental engineering, steel structures, transportation engineering","CAN0001, CAN0010, CAN0100"
-2,EMP0628,Taylor Delacruz,Civil Engineering,Associate Professor,34,14,0.6048461248107257,0.5,0.6392306240536286,"highway engineering, transportation engineering, building information modeling","CAN0001, CAN0010, CAN0100"
-3,EMP0594,Robert Miller,Computer Science,Assistant Professor,27,18,0.6035544654407011,0.4444444444444444,0.4761056605368393,"edge computing, machine learning, agile methodologies, software architecture","CAN0001, CAN0010, CAN0100"
+1,EMP0185,Lindsey Weber,Civil Engineering,Professor,37,16,0.6993457085960687,0.6666666666666666,0.6083952096470103,"hydrology, environmental engineering, transportation engineering, steel structures","CAN0001, CAN0010, CAN0100"
+2,EMP0628,Taylor Delacruz,Civil Engineering,Associate Professor,34,14,0.6048461248107257,0.5,0.6392306240536286,"highway engineering, building information modeling, transportation engineering","CAN0001, CAN0010, CAN0100"
+3,EMP0594,Robert Miller,Computer Science,Assistant Professor,27,18,0.6035544654407011,0.4444444444444444,0.4761056605368393,"agile methodologies, edge computing, machine learning, software architecture","CAN0001, CAN0010, CAN0100"
 4,EMP0349,Mrs. Stephanie Short,Civil Engineering,Associate Professor,33,19,0.5789514261080687,0.5,0.5247571305403436,"highway engineering, transportation engineering, steel structures","CAN0001, CAN0010, CAN0100"
 5,EMP0514,Ms. Lindsey Garcia,Civil Engineering,Associate Professor,38,15,0.5785021399932695,0.5,0.4475106999663474,"hydrology, transportation engineering, steel structures","CAN0001, CAN0010, CAN0100"
