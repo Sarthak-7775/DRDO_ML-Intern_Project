@@ -1,0 +1,145 @@
+intern_project_drdo/
+│
+├── backend/
+│   ├── __init__.py
+│   │
+│   ├── api/                             # FastAPI: endpoints & app factory
+│   │   ├── __init__.py
+│   │   ├── main.py                      # FastAPI app, mounts routers
+│   │   ├── candidate_routes.py          # /candidates endpoints
+│   │   ├── member_routes.py             # /members endpoints
+│   │   ├── matching_routes.py           # /matching endpoints (run, get status, fetch result)
+│   │   ├── results_routes.py            # /results endpoints (fetch final/result files)
+│   │   ├── schemas.py                   # Pydantic schemas for API
+│   │   └── deps.py                      # API dependencies (e.g. get_db)
+│   │
+│   ├── db/                              # Database, ORM setup, seeders
+│   │   ├── __init__.py
+│   │   ├── models.py                    # Tortoise/SQLAlchemy models for all tables
+│   │   ├── seed_data.py                 # Scripts to seed lookup tables / default data
+│   │   ├── migrations/                  # (If migrate tool used: migration scripts)
+│   │   │   └── 001_init.sql
+│   │   ├── sql/                         # Raw SQL, example schema, and custom views/proc
+│   │   │   ├── example_sqlschema.txt
+│   │   │   ├── create_views.sql
+│   │   │   └── triggers.sql
+│   │   └── db_utils.py                  # DB utility functions (connection, health)
+│   │
+│   ├── services/                        # Core business/ML logic, matching, filtering
+│   │   ├── __init__.py
+│   │   ├── matching.py                  # complete_matching_system.py logic (main orchestrator)
+│   │   ├── fuzzy_cmeans.py              # fuzzy_cmeans.py & fuzzy_enhancement.py orchestration
+│   │   ├── graph_similarity.py          # graph_vectorization.py, graph_similarity_store.py logic
+│   │   ├── hybrid_scoring.py            # hybrid_scoring.py code, integrates models
+│   │   ├── skill_dicts.py               # skill_dicts.py - dictionaries, skill mapping functions
+│   │   ├── scoring_utils.py             # Reusable scoring/metrics
+│   │   └── pipeline.py                  # Service pipeline orchestration (data-to-results)
+│   │
+│   ├── etl/                             # Data processing: load, update, feature extraction
+│   │   ├── __init__.py
+│   │   ├── dataproc_candidates.py       # Candidate CSV cleaning/parsing logic
+│   │   ├── dataproc.py                  # Shared data preprocessors, mappings
+│   │   ├── update_csv_skills_and_descriptions.py
+│   │   ├── update_matching_cache.py
+│   │   ├── update_skill_weights.py
+│   │   └── batch_runner.py              # ETL orchestration: pipeline runner, schedules
+│   │
+│   ├── utils/
+│   │   ├── __init__.py
+│   │   ├── file_ops.py                  # read/write CSV, Excel, pickles, etc
+│   │   ├── nlp_helpers.py               # tf_idf.py logic, NLTK/NLP utils, txt cleaning
+│   │   ├── graph_helpers.py             # Graph routines, edge extraction, etc
+│   │   └── log.py                       # Logging setup/helpers
+│   │
+│   ├── config.py                        # Path configs, environment settings, constants
+│   └── constants.py                     # Labels, column names, hardcoded enums, etc
+│
+├── scripts/                                 # CLI entry-points, ad-hoc runs, non-library jobs
+│   ├── run_hybrid_matching.py               # Entrypoint: run hybrid scoring and save result
+│   ├── program1_direct_selection.py         # Entrypoint: classic/program1 batch script
+│   ├── program2_integrated.py               # Entrypoint: classic/program2 batch script
+│   ├── migrate_db.py                        # Entrypoint: DB migration/init
+│   ├── seed_db.py                           # Entrypoint: DB seeding
+│   └── dev_checks.py                        # Quick dev env/unit check script
+│
+├── data/
+│   ├── raw/
+│   │   ├── candidate_dataset_raw.csv
+│   │   ├── member_dataset_raw.csv
+│   │   ├── old_candidate_dataset_raw.csv
+│   │   ├── old_member_dataset_raw.csv
+│   │   ├── graph_similarity.csv
+│   │   └── README.txt                      # Description of each column/raw file source
+│   ├── processed/
+│   │   ├── candidate_dataset_refined.csv
+│   │   ├── member_dataset_refined.csv
+│   │   ├── graph_similarity_matrix.csv
+│   │   ├── ... (intermediate filtered/processed datasets)
+│   │   └── README.txt
+│   ├── similarity/
+│   │   ├── fuzzy_similarity_matrix.pkl
+│   │   ├── fcm_similarity_matrix.pkl
+│   │   ├── graph_similarity_matrix.pkl
+│   │   ├── graph_similarity.npy
+│   │   ├── matching_results.pkl
+│   │   └── README.txt
+│   ├── results/
+│   │   ├── complete_matching_results.csv
+│   │   ├── matching_results.csv
+│   │   ├── final_result_all.csv
+│   │   ├── final_result_top5.csv
+│   │   ├── final_result.xlsx
+│   │   ├── optimized_matching_results_20250609_103055_summary.csv
+│   │   ├── optimized_matching_results_20250609_103055_detailed.csv
+│   │   ├── optimized_matching_results_20250627_092647.xlsx
+│   │   ├── program1_results.csv
+│   │   ├── program2_results.csv
+│   │   └── program*_results.csv           # All distinct job outputs here
+│   ├── exports/
+│   │   ├── export_candidates_2025.csv
+│   │   ├── export_members_2025.csv
+│   │   └── ... (any other files shared outside)
+│   ├── logs/
+│   │   ├── etl.log
+│   │   ├── api.log
+│   │   └── matching_service.log
+│   └── README.txt                         # Data folder structure and usage info
+│
+├── notebooks/
+│   ├── graph_similarity_store.ipynb
+│   ├── update_CSVdataset_skills_desc.ipynb
+│   ├── explore_hybrid_matching.ipynb
+│   ├── quick_test_data_analysis.ipynb
+│   └── README.md
+│
+├── tests/
+│   ├── __init__.py
+│   ├── test_matching.py
+│   ├── test_hybrid_scoring.py
+│   ├── test_etl.py
+│   ├── test_api.py
+│   ├── test_graph_helpers.py
+│   ├── fixtures/
+│   │   ├── candidate_samples.json
+│   │   ├── member_samples.json
+│   │   └── matching_cases.csv
+│   └── README.md
+│
+├── docs/
+│   ├── example_sqlschema.txt
+│   ├── June13_MeetNotes.txt
+│   ├── api_design.md
+│   ├── backend_architecture.md
+│   ├── data_dictionary.md
+│   ├── matching_experiments.md
+│   └── README.md
+│
+├── docker/
+│   ├── Dockerfile.api                  # FastAPI app
+│   ├── Dockerfile.ml                   # If matching service containerized
+│   └── docker-compose.yml              # Stack orchestration (API+DB+others)
+│
+├── README.md
+├── requirements.txt
+├── pyproject.toml
+└── .env        
