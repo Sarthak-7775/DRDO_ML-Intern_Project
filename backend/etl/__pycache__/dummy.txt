@@ -1,0 +1,1 @@
+# Placeholder to keep __pycache__ directory in version control (if needed).

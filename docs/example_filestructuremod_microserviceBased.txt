@@ -143,3 +143,110 @@ intern_project_drdo/
 ├── requirements.txt
 ├── pyproject.toml
 └── .env        
+
+
+
+
+
+
+
+
+- - - - - - - - - - - - - - -
+file structure update - 22jul2025
+
+
+
+.
+├── backend
+│   ├── __init__.py
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── dependencies/
+│   │   ├── routes/
+│   │   ├── schemas/
+│   │   └── utils/
+│   ├── db/
+│   │   ├── __init__.py
+│   │   ├── exports/
+│   │   ├── logs/
+│   │   ├── migrations/
+│   │   ├── models/
+│   │   ├── queries/
+│   │   ├── seed_data/
+│   │   ├── seeders/
+│   │   ├── sql/
+│   │   └── utils/
+│   ├── etl/
+│   │   ├── __init__.py
+│   │   ├── dataproc.py
+│   │   ├── dataproc_candidates.py
+│   │   ├── update_csv_skills_and_descriptions.py
+│   │   ├── update_matching_cache.py
+│   │   ├── update_skill_weights.py
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── complete_matching_system.py
+│   │   ├── data.py
+│   │   ├── fuzzy_cmeans.py
+│   │   ├── fuzzy_enhancement.py
+│   │   ├── graph_similarity_store.py
+│   │   ├── graph_vectorization.py
+│   │   ├── hybrid_scoring.py
+│   │   ├── run_hybrid_matching.py
+│   │   ├── skill_dicts.py
+│   │   └── tf_idf.py
+│   └── utils/
+│       └── __init__.py
+├── data
+│   ├── exports/
+│   ├── logs/
+│   ├── processed/
+│   │   ├── candidate_dataset_refined.csv
+│   │   ├── member_dataset_refined.csv
+│   │   ├── old_candidate_dataset_refined.csv
+│   │   └── old_member_dataset_refined.csv
+│   ├── raw/
+│   │   ├── candidate_dataset_raw.csv
+│   │   ├── member_dataset_raw.csv
+│   │   ├── old_candidate_dataset_raw.csv
+│   │   └── old_member_dataset_raw.csv
+│   ├── results/
+│   │   ├── c_means_fuzzy_matching_results.csv
+│   │   ├── final_result.xlsx
+│   │   ├── final_result_all.csv
+│   │   ├── final_result_top5.csv
+│   │   ├── matching_results.csv
+│   │   ├── matching_results.pkl
+│   │   ├── optimized_matching_results_20250609_103055_detailed.csv
+│   │   ├── optimized_matching_results_20250609_103055_summary.csv
+│   │   ├── optimized_matching_results_20250627_092647.xlsx
+│   │   ├── program1_results.csv
+│   │   └── program2_results.csv
+│   └── similarity/
+│       ├── fcm_similarity_matrix.pkl
+│       ├── fuzzy_similarity_matrix.pkl
+│       ├── graph_similarity.csv
+│       ├── graph_similarity.npy
+│       ├── graph_similarity_matrix.csv
+│       └── graph_similarity_matrix.pkl
+├── docs/
+│   ├── June13_MeetNotes.txt
+│   ├── Screenshot 2025-07-22 at 10.43.34.png
+│   ├── Screenshot 2025-07-22 at 10.43.43.png
+│   ├── Screenshot 2025-07-22 at 10.44.01.png
+│   ├── example_filestructuremod_microserviceBased.txt
+│   ├── example_sqlschema.txt
+│   └── example_sqlschema_ASCIIdiagram.txt
+├── docker/
+├── notebooks/
+│   ├── graph_similarity_store.ipynb
+│   └── update_CSVdataset_skills_desc.ipynb
+├── scripts/
+│   ├── __init__.py
+│   ├── program1_direct_selection.py
+│   ├── program2_integrated.py
+│   └── run_hybrid_matching.py
+├── tests/
+├── README.md
+├── .gitignore
+└── PROJECT_STRUCTURE.txt
