@@ -35,8 +35,8 @@ class IntegratedProgram2:
     6. Returns final top 10 members
     """
     
-    def __init__(self, candidates_file='candidate_dataset_refined.csv', 
-                 members_file='member_dataset_refined.csv'):
+    def __init__(self, candidates_file='data/processed/candidate_dataset_refined.csv', 
+                 members_file='data/processed/member_dataset_refined.csv'):
         """Initialize the integrated system"""
         print("🚀 Initializing Integrated Program 2...")
         

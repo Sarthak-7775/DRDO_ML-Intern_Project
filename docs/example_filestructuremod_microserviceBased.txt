@@ -176,15 +176,13 @@ file structure update - 22jul2025
 │   │   ├── seeders/
 │   │   ├── sql/
 │   │   └── utils/
-│   ├── etl/
+│   ├── services/
 │   │   ├── __init__.py
 │   │   ├── dataproc.py
 │   │   ├── dataproc_candidates.py
 │   │   ├── update_csv_skills_and_descriptions.py
 │   │   ├── update_matching_cache.py
 │   │   ├── update_skill_weights.py
-│   ├── services/
-│   │   ├── __init__.py
 │   │   ├── complete_matching_system.py
 │   │   ├── data.py
 │   │   ├── fuzzy_cmeans.py
